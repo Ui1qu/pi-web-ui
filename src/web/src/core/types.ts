@@ -288,7 +288,41 @@ export type GitDiffPanelTab = {
   updatedAt: number;
 };
 
-export type RightPanelTab = GitDiffPanelTab | import("./lens-client").LensPanelTab;
+/** One entry of a workspace directory listing. Paths are absolute on the Pi host. */
+export type FileTreeEntry = {
+  path: string;
+  name: string;
+  isDirectory: boolean;
+  size: number | null;
+  mtime: number;
+};
+
+export type FileListResult = {
+  /** Absolute path of the listed directory. */
+  path: string;
+  items: FileTreeEntry[];
+};
+
+export type FilesDirectoryState = {
+  items: FileTreeEntry[];
+  loading: boolean;
+  error?: string;
+};
+
+export type FilesPanelTab = {
+  id: "files";
+  kind: "files";
+  title: string;
+  /** Absolute workspace root; null until the first listing resolves it. */
+  root: string | null;
+  /** Directory listings keyed by absolute directory path. */
+  dirs: Record<string, FilesDirectoryState>;
+  /** Expanded directory paths. */
+  expanded: string[];
+  updatedAt: number;
+};
+
+export type RightPanelTab = GitDiffPanelTab | FilesPanelTab | import("./lens-client").LensPanelTab;
 
 export type ExtensionDialog = {
   id: string;

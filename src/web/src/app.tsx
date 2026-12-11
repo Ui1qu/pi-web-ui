@@ -2,6 +2,7 @@ import {
   ArchiveIcon,
   BarChart3Icon,
   DownloadIcon,
+  FolderTreeIcon,
   LoaderCircleIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
@@ -69,6 +70,7 @@ export function App() {
   const clearConversationTimers = usePiWebUiStore((state) => state.clearConversationTimers);
   const clearWorkspaceTimers = usePiWebUiStore((state) => state.clearWorkspaceTimers);
   const compactSend = usePiWebUiStore((state) => state.send);
+  const openFiles = usePiWebUiStore((state) => state.openFiles);
   const openGitDiff = usePiWebUiStore((state) => state.openGitDiff);
   const refreshAuthState = usePiWebUiStore((state) => state.refreshAuthState);
   const refreshRightPanelTab = usePiWebUiStore((state) => state.refreshRightPanelTab);
@@ -402,6 +404,12 @@ export function App() {
       action: compactContext,
     },
     {
+      label: "Files",
+      desc: "Browse workspace files",
+      icon: FolderTreeIcon,
+      action: () => void openFiles(),
+    },
+    {
       label: "Export HTML",
       desc: "Export current session as HTML",
       icon: DownloadIcon,
@@ -440,6 +448,7 @@ export function App() {
           connection={connection}
           gitStatus={gitStatus}
           gitLoading={gitLoading}
+          onOpenFiles={() => void openFiles()}
           onOpenGitDiff={openGitDiff}
           onOpenSettings={openSettings}
           onToggleRightPanel={() => (rightPanelTabs.length ? toggleRightPanelVisible() : void openGitDiff())}

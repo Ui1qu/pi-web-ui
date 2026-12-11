@@ -3,6 +3,7 @@ import {
   BrainIcon,
   ChevronsUpDownIcon,
   CommandIcon,
+  FolderTreeIcon,
   GitCompareIcon,
   PanelRightIcon,
   SettingsIcon,
@@ -18,6 +19,7 @@ type AppHeaderProps = {
   gitLoading: boolean;
   rightPanelOpen: boolean;
   onOpenGitDiff: () => void;
+  onOpenFiles: () => void;
   onOpenSettings: () => void;
   onToggleRightPanel: () => void;
   title: string;
@@ -39,6 +41,7 @@ export function AppHeader({
   gitLoading,
   rightPanelOpen,
   onOpenGitDiff,
+  onOpenFiles,
   onOpenSettings,
   onToggleRightPanel,
   title,
@@ -118,6 +121,16 @@ export function AppHeader({
             </span>
           )}
           {gitLoading && <span className="sr-only">Refreshing git status</span>}
+        </Button>
+        <Button
+          aria-label="Browse workspace files"
+          onClick={onOpenFiles}
+          size="icon-sm"
+          title="Files"
+          type="button"
+          variant="ghost"
+        >
+          <FolderTreeIcon className="size-4" />
         </Button>
         <Button aria-label="Settings" onClick={onOpenSettings} size="icon-sm" type="button" variant="ghost">
           <SettingsIcon className="size-4" />

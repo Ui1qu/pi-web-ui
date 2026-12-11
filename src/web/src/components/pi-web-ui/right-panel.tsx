@@ -1,4 +1,4 @@
-import { FileCodeIcon, GitCompareIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
+import { FileCodeIcon, FolderTreeIcon, GitCompareIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
 import {
   type CSSProperties,
   lazy,
@@ -16,6 +16,7 @@ import { openLensFile } from "../../core/lens-client";
 import type { RightPanelTab } from "../../core/types";
 import type { TranscriptQuote } from "./transcript-quote";
 
+const FilesTab = lazy(() => import("./files-tab"));
 const GitDiffTab = lazy(() => import("./git-diff-tab"));
 const LensFileTab = lazy(() => import("./lens-file-tab"));
 
@@ -137,6 +138,8 @@ export function RightPanel({
                 >
                   {tab.kind === "lens" ? (
                     <FileCodeIcon className="size-3.5 shrink-0" />
+                  ) : tab.kind === "files" ? (
+                    <FolderTreeIcon className="size-3.5 shrink-0" />
                   ) : (
                     <GitCompareIcon className="size-3.5 shrink-0" />
                   )}
@@ -177,12 +180,18 @@ export function RightPanel({
             fallback={
               <div role="status" className="flex items-center gap-2 p-4 text-muted-foreground text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
-                {activeTab.kind === "lens" ? "Loading file" : "Loading changes"}
+                {activeTab.kind === "lens"
+                  ? "Loading file"
+                  : activeTab.kind === "files"
+                    ? "Loading files"
+                    : "Loading changes"}
               </div>
             }
           >
             {activeTab.kind === "lens" ? (
               <LensFileTab key={activeTab.id} tab={activeTab} />
+            ) : activeTab.kind === "files" ? (
+              <FilesTab tab={activeTab} />
             ) : (
               <GitDiffTab tab={activeTab} theme={theme} onQuote={onQuote} onRetry={() => onRefreshTab(activeTab)} />
             )}

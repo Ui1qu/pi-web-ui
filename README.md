@@ -53,6 +53,7 @@ See [docs/configuration.md](docs/configuration.md) for environment variables, `s
 - [x] `@` workspace file mentions with fuzzy search
 - [x] Session picker for `/resume`
 - [x] Git Diff Panel
+- [x] Files tab: lazy workspace tree + fuzzy file filter (opens files in the panel)
 - [x] Edit Message (inline rollback & resend; enabled by `/webui`)
 - [x] Add to Chat
 - [x] Git Diff Comment

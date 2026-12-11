@@ -1041,6 +1041,7 @@ export default function (pi: ExtensionAPI) {
 
         case "get_files": {
           const explicitPath = typeof params.path === "string" ? params.path : "";
+          const showHidden = params.showHidden === true;
           let dirPath = explicitPath || process.cwd();
           if (!explicitPath && latestCtx) {
             try {
@@ -1049,7 +1050,7 @@ export default function (pi: ExtensionAPI) {
               if (typeof sessionEntry?.cwd === "string") dirPath = sessionEntry.cwd;
             } catch {}
           }
-          sendTo(ws, success(getFileList(dirPath)));
+          sendTo(ws, success(getFileList(dirPath, showHidden)));
           break;
         }
 
@@ -1477,7 +1478,7 @@ export default function (pi: ExtensionAPI) {
     ".parcel-cache",
   ]);
 
-  function getFileList(dirPath: string) {
+  function getFileList(dirPath: string, showHidden = false) {
     if (!fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) {
       throw new Error("Not a directory");
     }
@@ -1486,7 +1487,8 @@ export default function (pi: ExtensionAPI) {
     const items: FileListItem[] = [];
 
     for (const entry of entries) {
-      if (entry.name.startsWith(".") && entry.name !== ".env") continue;
+      if (entry.name === ".git") continue;
+      if (!showHidden && entry.name.startsWith(".") && entry.name !== ".env") continue;
       if (IGNORED_NAMES.has(entry.name)) continue;
 
       try {

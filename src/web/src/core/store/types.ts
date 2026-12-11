@@ -119,6 +119,12 @@ export type RightPanelSlice = {
   rightPanelHasOpened: boolean;
   upsertRightPanelTab: (tab: RightPanelTab, replaceId?: string) => void;
   openGitDiff: () => Promise<void>;
+  /** Open the workspace file browser tab and re-read the current session cwd. */
+  openFiles: () => Promise<void>;
+  /** Expand or collapse a directory, loading its entries on first expand. */
+  toggleFilesDirectory: (path: string) => void;
+  /** Re-read the workspace root and every expanded directory. */
+  refreshFilesTab: () => Promise<void>;
   refreshRightPanelTab: (tab: RightPanelTab) => void;
   closeRightPanelTab: (id: string) => void;
   setActiveRightPanelTabId: (id: string | null) => void;

@@ -1,0 +1,49 @@
+# PRD: Files Tab（工作区文件浏览）
+
+## Problem Statement
+
+核对模型改动时，用户常常先看 Git Diff，再需要打开某个真实文件确认上下文（例如 diff 里被删掉的调用方、实现所在的模块）。当前 Pi Web UI 只能从对话里的文件引用（Lens）打开文件，用户在对话里没有引用过某个文件时就没有入口：
+
+1. 无法按目录浏览当前会话的工作区，只能等模型提到文件。
+2. 不清楚文件在项目中的位置和相邻文件，缺少「我在哪里」的空间感。
+
+## Solution
+
+在 Right Panel 增加 singleton 的 `Files` tab：
+
+- 顶部 Header 增加文件按钮（`FolderTreeIcon`），命令面板增加 `Files` 动作，点击打开或聚焦 `Files` tab。
+- 目录按需展开（懒加载），一次只读取一层，避免大仓库卡顿；`node_modules` / `dist` / `.git` 等目录不下发。
+- 点击文件复用现有 Lens 能力，在当前 Right Panel 打开只读文件视图（与对话中的文件引用共享同一套 tab）。
+- 过滤框走服务端 `search_files`，在整个工作区内做模糊匹配（不需要先展开到目标目录）。
+
+## 为什么不做成左侧栏
+
+`docs/featuremap/columns-layout.md` 已明确取消 Left Sidebar（单会话不需要三栏，且会挤压主对话宽度）。文件浏览是「按需核对」的辅助视图，天然适合放在 Right Panel 与其他核查视图（Changes、Lens 文件）并列，因此本 PRD 不改变单栏默认布局。
+
+## Implementation Decisions
+
+### 1. 布局与入口
+
+- `Files` 是 singleton tab（`id: "files"`），与 `git-diff`、`lens:*` 并列，共用现有的宽度拖拽、显隐与移动端全屏 Sheet 行为。
+- Header 按钮只负责打开/聚焦，不改变 Right Panel 的显隐状态机。
+
+### 2. 数据来源
+
+| 用途 | RPC | 说明 |
+| --- | --- | --- |
+| 列目录 | `get_files`（`path`、`showHidden`） | 不传 `path` 时列当前会话 cwd；返回绝对路径与 `name/size/mtime` |
+| 过滤搜索 | `search_files` | 全工作区模糊匹配，返回相对 cwd 的路径 |
+
+- 目录列表缓存在 tab 状态里（`dirs` 以绝对路径为 key），切换 tab 不丢失展开状态。
+- 展示隐藏文件（`.github`、`.env` 等），但 `.git` 始终隐藏；`node_modules` 等噪音目录由服务端忽略。
+
+### 3. 刷新与会话切换
+
+- Right Panel 的 Refresh 按钮重新读取工作区根目录与所有已展开目录。
+- 重新读取根目录时若解析出的 cwd 变化（切换会话），丢弃旧目录缓存与展开状态，避免显示上一个项目的文件。
+
+## Out of Scope
+
+- 不做文件内容编辑、重命名、删除
+- 不做目录内的「在终端打开」等宿主操作
+- 不做多根工作区（workspace folders）

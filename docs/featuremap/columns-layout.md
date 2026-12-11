@@ -72,6 +72,7 @@ Pi Web UI 是单会话（Single-Session）的 **Interactive Agent UI**。过去�
 - 不包含三栏布局（无 Left Sidebar）
 - 不包含悬浮在聊天内容上方的 Workspace Status Float
 - 不包含多会话切换列表或会话分支树侧边栏
+- 工作区文件浏览不做成左栏，而是 Right Panel 的 `Files` tab（见 `docs/featuremap/files-tab.md`）
 
 ## Further Notes
 

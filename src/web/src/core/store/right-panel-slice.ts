@@ -1,7 +1,72 @@
-import type { GitStatusResult } from "../types";
+import type { FileListResult, FilesDirectoryState, FilesPanelTab, GitStatusResult } from "../types";
 import type { RightPanelSlice, StoreSlice } from "./types";
 
+const FILES_TAB_ID = "files" as const;
+
 let gitDiffRequest = 0;
+
+type SliceArgs = Parameters<StoreSlice<RightPanelSlice>>;
+type SetState = SliceArgs[0];
+type GetState = SliceArgs[1];
+
+const findFilesTab = (get: GetState): FilesPanelTab | null => {
+  const tab = get().rightPanelTabs.find((candidate) => candidate.kind === "files");
+  return (tab as FilesPanelTab | undefined) ?? null;
+};
+
+const updateFilesTab = (set: SetState, update: (tab: FilesPanelTab) => FilesPanelTab) => {
+  set((state) => ({
+    rightPanelTabs: state.rightPanelTabs.map((tab) => (tab.kind === "files" ? update(tab) : tab)),
+  }));
+};
+
+const withDirectory = (tab: FilesPanelTab, path: string, dir: FilesDirectoryState): FilesPanelTab => ({
+  ...tab,
+  dirs: { ...tab.dirs, [path]: dir },
+});
+
+/** Read one directory entry list. An empty path lists the current session cwd. */
+const loadDirectory = async (set: SetState, get: GetState, path: string) => {
+  if (!findFilesTab(get)) return;
+  updateFilesTab(set, (tab) => withDirectory(tab, path, { items: tab.dirs[path]?.items ?? [], loading: true }));
+  try {
+    const result = (await get().send("get_files", {
+      path: path || undefined,
+      showHidden: true,
+    })) as FileListResult;
+    if (!result || typeof result.path !== "string" || !Array.isArray(result.items)) {
+      throw new Error("Unexpected directory listing");
+    }
+    const { items } = result;
+    updateFilesTab(set, (tab) => {
+      const dirs = { ...tab.dirs };
+      delete dirs[""];
+      if (path === "" && tab.root !== result.path) {
+        return {
+          ...tab,
+          dirs: { [result.path]: { items, loading: false } },
+          expanded: [],
+          root: result.path,
+          updatedAt: Date.now(),
+        };
+      }
+      if (path && path !== result.path) delete dirs[path];
+      dirs[result.path] = { items, loading: false };
+      return { ...tab, dirs, root: tab.root ?? result.path, updatedAt: Date.now() };
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Failed to read directory";
+    updateFilesTab(set, (tab) => {
+      const dirs = { ...tab.dirs };
+      delete dirs[""];
+      const failed = path === "" && tab.root ? tab.root : path;
+      return {
+        ...tab,
+        dirs: { ...dirs, [failed]: { items: dirs[failed]?.items ?? [], loading: false, error: message } },
+      };
+    });
+  }
+};
 
 export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => ({
   rightPanelTabs: [],
@@ -75,8 +140,44 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
     }
   },
 
+  openFiles: async () => {
+    if (findFilesTab(get)) {
+      set({ activeRightPanelTabId: FILES_TAB_ID, rightPanelVisible: true });
+    } else {
+      get().upsertRightPanelTab({
+        id: FILES_TAB_ID,
+        kind: "files",
+        title: "Files",
+        root: null,
+        dirs: {},
+        expanded: [],
+        updatedAt: Date.now(),
+      });
+    }
+    await loadDirectory(set, get, "");
+  },
+
+  toggleFilesDirectory: (path) => {
+    const tab = findFilesTab(get);
+    if (!tab) return;
+    const open = tab.expanded.includes(path);
+    updateFilesTab(set, (current) => ({
+      ...current,
+      expanded: open ? current.expanded.filter((entry) => entry !== path) : [...current.expanded, path],
+    }));
+    if (!open && !tab.dirs[path]) void loadDirectory(set, get, path);
+  },
+
+  refreshFilesTab: async () => {
+    const tab = findFilesTab(get);
+    if (!tab) return;
+    const expanded = tab.expanded.filter((path) => tab.dirs[path]);
+    await Promise.all([loadDirectory(set, get, ""), ...expanded.map((path) => loadDirectory(set, get, path))]);
+  },
+
   refreshRightPanelTab: (tab) => {
     if (tab.kind === "git-diff") void get().openGitDiff();
+    else if (tab.kind === "files") void get().refreshFilesTab();
   },
 
   closeRightPanelTab: (id) => {
