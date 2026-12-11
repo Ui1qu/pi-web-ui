@@ -25,7 +25,6 @@ import {
 import {
   BUILTIN_BY_NAME,
   invalidateFileListCache,
-  listSessions,
   mergeUiCommands,
   searchWorkspaceFiles,
 } from "./commands.ts";
@@ -34,8 +33,6 @@ import { readGitChanges } from "./git-changes";
 import { createDilPrompt } from "./system-prompt";
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
-
-const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Flatten an assistant/user message content into plain text. */
 function messageText(content: unknown): string {
@@ -437,88 +434,6 @@ export default function (pi: ExtensionAPI) {
   });
 
   // Internal command bridge.
-  //
-  // Session control (newSession, fork, switchSession, reload) only exists on
-  // ExtensionCommandContext. Dispatching a registered command through
-  // pi.sendUserMessage(..., { expandPromptTemplates: true }) hands us a real one.
-  const pendingOperations = new Map<string, { resolve: (message: string) => void; reject: (error: Error) => void }>();
-
-  function runCommandBridge(op: string, arg = ""): Promise<string> {
-    if (!latestCtx) return Promise.reject(new Error("No Pi context available"));
-    const id = randomUUID().slice(0, 8);
-    return new Promise<string>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        if (pendingOperations.delete(id)) reject(new Error(`Timed out running ${op}`));
-      }, 30_000);
-      pendingOperations.set(id, {
-        resolve: (message) => {
-          clearTimeout(timer);
-          resolve(message);
-        },
-        reject: (error) => {
-          clearTimeout(timer);
-          reject(error);
-        },
-      });
-      try {
-        pi.sendUserMessage(`/webui-cmd ${id} ${op}${arg ? ` ${arg}` : ""}`, { expandPromptTemplates: true });
-      } catch (error) {
-        clearTimeout(timer);
-        pendingOperations.delete(id);
-        reject(error instanceof Error ? error : new Error(String(error)));
-      }
-    });
-  }
-
-  pi.registerCommand("webui-cmd", {
-    description: "pi-web-ui internal bridge (not for manual use)",
-    handler: async (args, ctx) => {
-      const [id, op, ...rest] = String(args ?? "")
-        .trim()
-        .split(/\s+/);
-      const pending = id ? pendingOperations.get(id) : undefined;
-      if (!pending || !op) return;
-      pendingOperations.delete(id);
-      const detail = rest.join(" ");
-      // Session replacement tears this extension instance down, so acknowledge first.
-      const acknowledge = (message: string) => {
-        pending.resolve(message);
-        return delay(250);
-      };
-      try {
-        switch (op) {
-          case "new": {
-            await acknowledge("Started a new session — run /webui in the terminal to reconnect this browser tab");
-            await ctx.newSession();
-            break;
-          }
-          case "clone": {
-            const leafId = ctx.sessionManager.getLeafId();
-            if (!leafId) throw new Error("No active entry to clone");
-            await acknowledge("Cloned this session — run /webui in the terminal to reconnect this browser tab");
-            await ctx.fork(leafId, { position: "at" });
-            break;
-          }
-          case "switch": {
-            if (!detail) throw new Error("Session path required");
-            await acknowledge("Switching session — run /webui in the terminal to reconnect this browser tab");
-            await ctx.switchSession(detail);
-            break;
-          }
-          case "reload": {
-            await acknowledge("Reloading extensions, skills, prompts, and themes… the web UI reconnects automatically");
-            await ctx.reload();
-            break;
-          }
-          default:
-            throw new Error(`Unknown internal operation: ${op}`);
-        }
-      } catch (error) {
-        pending.reject(error instanceof Error ? error : new Error(String(error)));
-      }
-    },
-  });
-
   // ═══════════════════════════════════════
   // Event forwarding — subscribe to all Pi events
   // ═══════════════════════════════════════
@@ -1182,8 +1097,9 @@ export default function (pi: ExtensionAPI) {
             sendTo(
               ws,
               success({
+                code: "terminal-only",
                 handled: false,
-                message: `/${name} 只能在终端 TUI 里执行：它需要交互式弹窗或终端输入，web UI 无法弹出。`,
+                message: `/${name} needs the terminal TUI.`,
               }),
             );
             break;
@@ -1192,7 +1108,7 @@ export default function (pi: ExtensionAPI) {
           // Extension commands, prompt templates, and skills dispatch through Pi itself.
           if (!spec && isDynamic) {
             pi.sendUserMessage(`/${name}${args ? ` ${args}` : ""}`, { expandPromptTemplates: true });
-            sendTo(ws, success({ handled: true, message: `已执行 /${name}` }));
+            sendTo(ws, success({ handled: true, message: `Ran /${name}` }));
             break;
           }
 
@@ -1358,44 +1274,13 @@ export default function (pi: ExtensionAPI) {
               sendTo(ws, success({ handled: true, message }));
               break;
             }
-            case "new": {
-              sendTo(ws, success({ handled: true, message: await runCommandBridge("new") }));
-              break;
-            }
-            case "clone": {
-              sendTo(ws, success({ handled: true, message: await runCommandBridge("clone") }));
-              break;
-            }
-            case "reload": {
-              sendTo(ws, success({ handled: true, message: await runCommandBridge("reload") }));
-              break;
-            }
+            // Session replacement stays in the terminal: it tears the extension down,
+            // and the browser tab would stay disconnected until /webui runs again.
+            case "new":
+            case "clone":
+            case "reload":
             case "resume": {
-              if (args) {
-                sendTo(ws, success({ handled: true, message: await runCommandBridge("switch", args) }));
-                break;
-              }
-              const sessions = listSessions(
-                ctx.sessionManager.getSessionDir(),
-                sessionCwd(ctx),
-                20,
-                ctx.sessionManager.getSessionFile(),
-              );
-              sendTo(
-                ws,
-                success({
-                  handled: true,
-                  action: "open-session-picker",
-                  sessions: sessions.map((session) => ({
-                    path: session.path,
-                    name: session.name,
-                    preview: session.preview,
-                    cwd: session.cwd,
-                    updatedAt: session.updatedAt,
-                    current: session.current,
-                  })),
-                }),
-              );
+              sendTo(ws, success({ code: "terminal-only", handled: false, message: `/${name} needs the terminal TUI.` }));
               break;
             }
             default:

@@ -112,18 +112,18 @@ export const BUILTIN_COMMANDS: UiCommand[] = [
   // Sessions
   {
     name: "new",
-    description: "Start a new session",
+    description: "Start a new session (terminal only)",
     group: "Session",
     source: "builtin",
-    mode: "native",
+    mode: "terminal",
   },
   {
     name: "resume",
-    description: "Resume another session",
+    description: "Resume another session (terminal only)",
     args: "[path|index]",
     group: "Session",
     source: "builtin",
-    mode: "native",
+    mode: "terminal",
     takesArgs: true,
   },
   {
@@ -151,10 +151,10 @@ export const BUILTIN_COMMANDS: UiCommand[] = [
   },
   {
     name: "clone",
-    description: "Duplicate the current session here",
+    description: "Duplicate the current session here (terminal only)",
     group: "Session",
     source: "builtin",
-    mode: "native",
+    mode: "terminal",
   },
   {
     name: "import",
@@ -194,10 +194,10 @@ export const BUILTIN_COMMANDS: UiCommand[] = [
   // Runtime
   {
     name: "reload",
-    description: "Reload extensions, skills, prompts, themes, and context files",
+    description: "Reload extensions, skills, prompts, themes, and context files (terminal only)",
     group: "Runtime",
     source: "builtin",
-    mode: "native",
+    mode: "terminal",
   },
   {
     name: "mcp",

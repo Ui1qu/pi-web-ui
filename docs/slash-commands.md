@@ -22,15 +22,11 @@ Commands fall into three groups:
 ### Native commands
 
 `/compact`, `/session`, `/copy`, `/model [provider/model]`, `/thinking [level]`,
-`/scoped-models`, `/settings`, `/new`, `/resume`, `/name [name]`, `/clone`,
-`/export [path]`, `/reload`, `/mcp`, `/changelog`, `/hotkeys`.
+`/scoped-models`, `/settings`, `/name [name]`, `/export [path]`, `/mcp`,
+`/changelog`, `/hotkeys`.
 
 - `/model` without arguments opens the model picker; `/settings` opens the settings panel.
-- `/resume` without arguments opens a session picker; with a path it switches directly.
 - `/copy` writes the last assistant message to the clipboard.
-- `/reload` restarts the extension and the web UI reconnects on its own
-  (`webui-active.json` in the agent dir records the activation). Inline message
-  editing still needs a fresh `/webui` command context.
 
 ### Dispatched commands
 
@@ -46,19 +42,18 @@ completions behave exactly like the TUI.
 browser cannot drive. The composer shows a short explanation instead of sending the
 text to the model.
 
-### Internal bridge
-
-Session control (`newSession`, `fork`, `switchSession`, `reload`) is only exposed on
-`ExtensionCommandContext`. The extension registers `webui-cmd` and dispatches it
-through `pi.sendUserMessage(..., { expandPromptTemplates: true })` to obtain a real
-command context. The command is hidden from the composer list.
+Session replacement is deliberate: `/new`, `/clone`, `/resume`, `/reload` are also
+terminal-only. Any of them tears the extension down, and the tab would stay
+disconnected until `/webui` runs again in the terminal. The server refuses them with
+`code: "terminal-only"`, and the browser renders the hint in the active language. The
+session picker therefore stays dormant until switching returns to the browser.
 
 ## WebSocket methods added by the fork
 
 | Method         | Params             | Purpose                                                            |
 | -------------- | ------------------ | ------------------------------------------------------------------ |
 | `get_commands` | —                  | Built-in catalog merged with extension commands/templates/skills.   |
-| `run_command`  | `{ name, args }`   | Run one slash command; returns `{ handled, message, action, ... }`. |
+| `run_command`  | `{ name, args }`   | Run one slash command; returns `{ handled, message, action, code, ... }`. |
 | `search_files` | `{ query, limit }` | Workspace file suggestions for `@` (git file list, cached 30 s).    |
 
 ## Limits
@@ -66,6 +61,5 @@ command context. The command is hidden from the composer list.
 - No argument autocomplete (files, models, and levels) yet — pass the argument and let
   the server validate it.
 - `!` bash shortcuts are not implemented.
-- Session replacement (`/new`, `/clone`, `/resume`) tears the extension down: the
-  browser tab disconnects until `/webui` runs again in the terminal, matching the
-  upstream activation policy (ADR 0013).
+- Session replacement (`/new`, `/clone`, `/resume`, `/reload`) is refused in the
+  browser; run it in the terminal and reconnect with `/webui` (ADR 0013).

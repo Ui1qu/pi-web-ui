@@ -392,6 +392,8 @@ export type SessionSummary = {
 
 /** Result of `run_command`. */
 export type RunCommandResult = {
+  /** Machine-readable reason the browser should localize itself. */
+  code?: "terminal-only";
   handled?: boolean;
   message?: string;
   action?: "open-model-picker" | "open-settings" | "open-session-picker" | "copy";

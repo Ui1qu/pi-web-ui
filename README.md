@@ -51,7 +51,7 @@ See [docs/configuration.md](docs/configuration.md) for environment variables, `s
 - [x] Real-time bidirectional sync with Pi TUI
 - [x] Slash commands in the composer (`/compact`, `/model`, extension commands, templates, skills)
 - [x] `@` workspace file mentions with fuzzy search
-- [x] Session picker for `/resume`
+- [ ] Session switching (`/new`, `/clone`, `/resume`) — terminal-only: it tears the extension down
 - [x] Git Diff Panel
 - [x] Files tab (default panel): lazy workspace tree, fuzzy filter, image preview, file download
 - [x] Chinese UI by default, English switchable (Settings → Language; `?lang=en` per page)

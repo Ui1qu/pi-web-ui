@@ -292,6 +292,10 @@ export function App() {
       try {
         const result = (await compactSend("run_command", { name, args })) as RunCommandResult | undefined;
         if (!result) return;
+        if (result.code === "terminal-only") {
+          addSystemMessage(t.composer.terminalOnly(name), "error");
+          return;
+        }
         if (result.action === "open-model-picker") {
           await openModelPicker();
           return;

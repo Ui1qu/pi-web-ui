@@ -78,3 +78,12 @@ Pi 作者明确拒绝将 session 控制方法暴露给 `ExtensionContext`（GitH
 - GitHub #3673: session control methods restricted to command context — rejected by author
 - GitHub #4754: `pi.sendUserMessage("/cmd")` does not execute slash commands — by design
 - Pi Extension Runner: `createCommandContext()` at runner.ts
+
+## Status update (session switching is terminal-only)
+
+`/new`, `/clone`, `/resume`, and `/reload` are now refused by `run_command` with
+`code: "terminal-only"`: every session-replacement path tears this extension instance
+down, so the browser would stay disconnected until `/webui` runs again. With no caller
+left, the `webui-cmd` bridge this ADR describes was removed from
+`extensions/mirror-server.ts`. The `ExtensionCommandContext` capture itself stays, since
+`/webui` still needs it for inline message editing (`navigate_tree`).
