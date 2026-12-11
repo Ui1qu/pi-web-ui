@@ -310,3 +310,42 @@ export type CommandAction = {
 };
 
 export type ChatSubmitStatus = ChatStatus;
+
+export type UiCommandMode = "native" | "dispatch" | "terminal";
+
+/** A slash command the composer can insert or run. */
+export type UiCommand = {
+  name: string;
+  description?: string;
+  args?: string;
+  group?: string;
+  source?: "builtin" | "extension" | "prompt" | "skill";
+  mode?: UiCommandMode;
+  takesArgs?: boolean;
+};
+
+/** One `@` file suggestion. */
+export type FileMatch = {
+  path: string;
+  name: string;
+  dir: string;
+};
+
+export type SessionSummary = {
+  path: string;
+  name?: string;
+  preview?: string;
+  cwd?: string;
+  updatedAt?: number;
+  current?: boolean;
+};
+
+/** Result of `run_command`. */
+export type RunCommandResult = {
+  handled?: boolean;
+  message?: string;
+  action?: "open-model-picker" | "open-settings" | "open-session-picker" | "copy";
+  text?: string;
+  path?: string;
+  sessions?: SessionSummary[];
+};

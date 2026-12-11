@@ -6,9 +6,19 @@
 
 An **interactive agent UI** for the [Pi](https://pi.dev/) coding agent.
 
+> Personal fork: adds `/slash` commands and `@file` mentions in the browser composer.
+> See [docs/slash-commands.md](docs/slash-commands.md).
+
 ## Install
 
-Install from GitHub:
+Install from a local checkout:
+
+```bash
+npm install && npm run build:web
+pi install /path/to/pi-web-ui
+```
+
+Or from GitHub / npm upstream:
 
 ```bash
 pi install git:github.com/kkkiio/pi-web-ui
@@ -39,6 +49,9 @@ See [docs/configuration.md](docs/configuration.md) for environment variables, `s
 ## Features
 
 - [x] Real-time bidirectional sync with Pi TUI
+- [x] Slash commands in the composer (`/compact`, `/model`, extension commands, templates, skills)
+- [x] `@` workspace file mentions with fuzzy search
+- [x] Session picker for `/resume`
 - [x] Git Diff Panel
 - [x] Edit Message (inline rollback & resend; enabled by `/webui`)
 - [x] Add to Chat

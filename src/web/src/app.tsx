@@ -17,6 +17,7 @@ import {
   ExtensionDialogView,
   ModelPicker,
   RightPanel,
+  SessionPicker,
   SettingsPanel,
   UserMessageView,
 } from "./components/pi-web-ui";
@@ -32,7 +33,7 @@ import { copyText, formatTokens, isEditableTarget } from "./core/format";
 import { PiClient } from "./core/pi-client";
 import { usePiWebUiStore } from "./core/store";
 import { dispatchPiEvent } from "./core/store/event-dispatch";
-import type { StateSyncPayload } from "./core/types";
+import type { FileMatch, RunCommandResult, SessionSummary, StateSyncPayload, UiCommand } from "./core/types";
 
 export function App() {
   const items = usePiWebUiStore((state) => state.items);
@@ -109,6 +110,8 @@ export function App() {
   const [modelSearch, setModelSearch] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commands, setCommands] = useState<UiCommand[]>([]);
+  const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
 
   const resolvedTheme = themeMode === "system" ? (systemDark ? "dark" : "light") : themeMode;
 
@@ -251,6 +254,82 @@ export function App() {
     }
   }, [addSystemMessage, compactSend, setError]);
 
+  // Slash command catalog: built-ins plus extension commands, templates, and skills.
+  useEffect(() => {
+    if (connection !== "connected") return;
+    let cancelled = false;
+    void compactSend("get_commands")
+      .then((result) => {
+        const list = (result as { commands?: UiCommand[] } | undefined)?.commands;
+        if (!cancelled && list) setCommands(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [compactSend, connection]);
+
+  const searchFiles = useCallback(
+    async (query: string) => {
+      try {
+        const result = (await compactSend("search_files", { query })) as { files?: FileMatch[] } | undefined;
+        return result?.files ?? [];
+      } catch {
+        return [];
+      }
+    },
+    [compactSend],
+  );
+
+  const runComposerCommand = useCallback(
+    async (name: string, args: string) => {
+      try {
+        const result = (await compactSend("run_command", { name, args })) as RunCommandResult | undefined;
+        if (!result) return;
+        if (result.action === "open-model-picker") {
+          await openModelPicker();
+          return;
+        }
+        if (result.action === "open-settings") {
+          await openSettings();
+          return;
+        }
+        if (result.action === "open-session-picker") {
+          setSessions(result.sessions ?? []);
+          return;
+        }
+        if (result.action === "copy") {
+          if (result.text) await copyText(result.text);
+          addSystemMessage(result.message ?? "Copied", "success");
+          return;
+        }
+        if (result.message) addSystemMessage(result.message, result.handled === false ? "error" : "info");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Command failed");
+      }
+    },
+    [addSystemMessage, compactSend, openModelPicker, openSettings, setError],
+  );
+
+  const resumeSession = useCallback(
+    async (session: SessionSummary) => {
+      setSessions(null);
+      if (session.current) {
+        addSystemMessage("That session is already open", "info");
+        return;
+      }
+      try {
+        const result = (await compactSend("run_command", { name: "resume", args: session.path })) as
+          | RunCommandResult
+          | undefined;
+        if (result?.message) addSystemMessage(result.message, result.handled === false ? "error" : "info");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Switch failed");
+      }
+    },
+    [addSystemMessage, compactSend, setError],
+  );
+
   useEffect(() => {
     if (!dialog?.timeout) return;
     const timeout = window.setTimeout(() => respondDialog({ cancelled: true }), dialog.timeout);
@@ -293,12 +372,13 @@ export function App() {
         if (commandOpen) setCommandOpen(false);
         else if (modelOpen) setModelOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
+        else if (sessions) setSessions(null);
         else if (chatStatus === "streaming") abort();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [abort, chatStatus, commandOpen, modelOpen, settingsOpen]);
+  }, [abort, chatStatus, commandOpen, modelOpen, sessions, settingsOpen]);
 
   const selectThinking = async (level: string) => {
     try {
@@ -483,6 +563,9 @@ export function App() {
               onAbort={abort}
               onSubmit={submitMessage}
               onValueChange={setDraftText}
+              commands={commands}
+              onRunCommand={runComposerCommand}
+              onSearchFiles={searchFiles}
               value={draftText}
               viewingHistory={false}
             />
@@ -534,6 +617,13 @@ export function App() {
             setShowThinking={setShowThinking}
             themeMode={themeMode}
             thinkingLevel={thinkingLevel}
+          />
+        )}
+        {sessions && (
+          <SessionPicker
+            sessions={sessions}
+            onClose={() => setSessions(null)}
+            onSelect={(session) => void resumeSession(session)}
           />
         )}
         {commandOpen && <CommandPalette commands={commandActions} onClose={() => setCommandOpen(false)} />}
