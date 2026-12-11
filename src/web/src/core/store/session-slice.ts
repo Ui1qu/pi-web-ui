@@ -10,6 +10,7 @@ import {
   sumUsageTotals,
   syncToItems,
 } from "../chat-conversion";
+import { strings } from "../i18n/language";
 import { isToolExpandable } from "../tool-summary";
 import type { ChatItem } from "../types";
 import { dispatchPiEvent } from "./event-dispatch";
@@ -146,7 +147,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       const sync = await get().send("sync_request");
       get().applyStateSync(sync as Parameters<SessionSlice["applyStateSync"]>[0]);
     } catch (error) {
-      set({ conversationSyncError: error instanceof Error ? error.message : "Sync failed" });
+      set({ conversationSyncError: error instanceof Error ? error.message : strings().errors.syncFailed });
     } finally {
       conversationSyncInFlight = false;
       set({ conversationSyncing: false });
@@ -171,7 +172,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   sendPrompt: async (command) => {
     const { connection, chatStatus } = get();
     if (connection !== "connected" || chatStatus === "submitted" || chatStatus === "streaming") {
-      const error = new Error(connection !== "connected" ? "Not connected to Pi" : "Agent is busy");
+      const error = new Error(connection !== "connected" ? strings().errors.notConnected : strings().errors.agentBusy);
       set({ error: error.message });
       throw error;
     }
@@ -184,7 +185,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
     } catch (error) {
       set((state) => ({
         chatStatus: state.chatStatus === "submitted" ? "error" : state.chatStatus,
-        error: error instanceof Error ? error.message : "Prompt failed",
+        error: error instanceof Error ? error.message : strings().errors.promptFailed,
       }));
       throw error;
     }
@@ -193,9 +194,9 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   abort: async () => {
     try {
       await get().send("abort");
-      get().addSystemMessage("Aborted by user", "error");
+      get().addSystemMessage(strings().errors.abortedByUser, "error");
     } catch (error) {
-      set({ error: error instanceof Error ? error.message : "Abort failed" });
+      set({ error: error instanceof Error ? error.message : strings().errors.abortFailed });
     }
   },
 

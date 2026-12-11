@@ -2,6 +2,7 @@ import { ArrowUpRightIcon, Loader2Icon } from "lucide-react";
 import { Popover } from "radix-ui";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { strings } from "../../core/i18n/language";
 import { getFileLines, openLensFile, rememberLensChoice } from "../../core/lens-client";
 import { type FileLinesResult, type LensReference, lensDestination, lensSpans } from "../../core/lens-reference";
 import { usePiWebUiStore } from "../../core/store";
@@ -121,7 +122,7 @@ function LensLink({ reference, children }: { reference: LensReference; children:
       </Popover.Anchor>
       <Popover.Portal>
         <Popover.Content
-          aria-label="File preview"
+          aria-label={strings().lens.filePreview}
           align="start"
           className="z-60 w-[min(36rem,calc(100vw-1.5rem))] rounded-lg border bg-popover text-popover-foreground shadow-lg"
           collisionPadding={12}
@@ -173,7 +174,7 @@ function LensPreview({ reference, onOpen }: { reference: LensReference; onOpen: 
         if (live) setState({ result });
       },
       (error) => {
-        if (live) setState({ error: error instanceof Error ? error.message : "File cannot be read" });
+        if (live) setState({ error: error instanceof Error ? error.message : strings().lens.cannotRead });
       },
     );
     return () => {
@@ -182,12 +183,12 @@ function LensPreview({ reference, onOpen }: { reference: LensReference; onOpen: 
   }, [path, first, last, connection]);
 
   const { result } = state;
-  const error = connection === "connected" ? state.error : "Not connected to Pi";
+  const error = connection === "connected" ? state.error : strings().lens.notConnected;
   if (result?.kind === "candidates") {
     return (
       <div
         className="flex max-h-64 flex-col items-start gap-1 overflow-auto p-2"
-        aria-label="Matching files"
+        aria-label={strings().lens.matchingFiles}
         role="group"
       >
         {result.candidates.map((candidate) => (

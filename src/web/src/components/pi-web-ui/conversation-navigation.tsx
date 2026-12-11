@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { ConversationScrollButton } from "@/components/ai-elements/conversation";
 import { Button } from "@/components/ui/button";
+import { useStrings } from "../../core/i18n";
 import type { ChatItem } from "../../core/types";
 import { ConversationOutline } from "./conversation-outline";
 
@@ -12,6 +13,7 @@ const HEADING_SELECTOR = ':scope > button[data-slot="collapsible-trigger"]';
 
 /** Provides navigation to the current process group, latest message, and conversation outline. */
 export function ConversationNavigation({ items }: { items: ChatItem[] }) {
+  const t = useStrings();
   const { scrollRef, contentRef, stopScroll } = useStickToBottomContext();
   const [groupStart, setGroupStart] = useState<HTMLButtonElement | null>(null);
 
@@ -66,7 +68,7 @@ export function ConversationNavigation({ items }: { items: ChatItem[] }) {
       <div className="col-start-3 flex items-center justify-self-end gap-2">
         {groupStart && (
           <Button
-            aria-label="Jump to group start"
+            aria-label={t.transcript.jumpToGroupStart}
             className={NAVIGATION_BUTTON}
             onClick={() => {
               const scroll = scrollRef.current;
@@ -80,7 +82,7 @@ export function ConversationNavigation({ items }: { items: ChatItem[] }) {
               });
             }}
             size="icon"
-            title="Jump to group start"
+            title={t.transcript.jumpToGroupStart}
             type="button"
             variant="outline"
           >

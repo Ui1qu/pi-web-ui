@@ -1,3 +1,5 @@
+import { strings } from "./i18n/language";
+
 export function shortModelName(id: string) {
   return id.replace(/^claude-/, "").replace(/-\d{8}$/, "");
 }
@@ -10,10 +12,11 @@ export function formatTime(isoTimestamp?: string) {
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
     const days = Math.floor(diffMs / 86400000);
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (days === 1) return "Yesterday";
+    const t = strings();
+    if (diffMins < 1) return t.time.justNow;
+    if (diffMins < 60) return t.time.minutesAgo(diffMins);
+    if (diffHours < 24) return t.time.hoursAgo(diffHours);
+    if (days === 1) return t.time.yesterday;
     if (days < 7) return date.toLocaleDateString([], { weekday: "long" });
     return date.toLocaleDateString([], { month: "short", day: "numeric" });
   } catch {

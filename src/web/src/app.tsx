@@ -31,12 +31,14 @@ import {
 } from "./components/pi-web-ui/transcript-quote";
 import { processPromptFiles } from "./core/chat-conversion";
 import { copyText, formatTokens, isEditableTarget } from "./core/format";
+import { useStrings } from "./core/i18n";
 import { PiClient } from "./core/pi-client";
 import { usePiWebUiStore } from "./core/store";
 import { dispatchPiEvent } from "./core/store/event-dispatch";
 import type { FileMatch, RunCommandResult, SessionSummary, StateSyncPayload, UiCommand } from "./core/types";
 
 export function App() {
+  const t = useStrings();
   const items = usePiWebUiStore((state) => state.items);
   const connection = usePiWebUiStore((state) => state.connection);
   const chatStatus = usePiWebUiStore((state) => state.chatStatus);
@@ -54,6 +56,8 @@ export function App() {
   const autoCompaction = usePiWebUiStore((state) => state.autoCompaction);
   const authConfigured = usePiWebUiStore((state) => state.authConfigured);
   const authEnabled = usePiWebUiStore((state) => state.authEnabled);
+  const language = usePiWebUiStore((state) => state.language);
+  const setLanguage = usePiWebUiStore((state) => state.setLanguage);
   const dialog = usePiWebUiStore((state) => state.dialog);
   const gitStatus = usePiWebUiStore((state) => state.gitStatus);
   const gitLoading = usePiWebUiStore((state) => state.gitLoading);
@@ -132,7 +136,7 @@ export function App() {
   }, [lightPalette, resolvedTheme, themeMode]);
 
   useEffect(() => {
-    document.title = sessionName || "Pi Web UI";
+    document.title = sessionName || t.app.title;
   }, [sessionName]);
 
   useEffect(() => {
@@ -185,7 +189,7 @@ export function App() {
       const trimmed = formatQuotedPrompt(text, quotes);
       const images = await processPromptFiles(files);
       if (!trimmed && images.length === 0) return;
-      if (usePiWebUiStore.getState().loadingTreeEntryId) throw new Error("Wait for the current operation to finish");
+      if (usePiWebUiStore.getState().loadingTreeEntryId) throw new Error(t.app.waitForOperation);
 
       await sendPrompt({
         message: trimmed || "(see attached image)",
@@ -219,16 +223,16 @@ export function App() {
     try {
       await compactSend("compact");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Compaction failed");
+      setError(err instanceof Error ? err.message : t.app.compactionFailed);
     }
   }, [compactSend, setError]);
 
   const exportHtml = useCallback(async () => {
     try {
       const result = (await compactSend("export_html")) as { path?: string } | undefined;
-      if (result?.path) addSystemMessage(`Exported: ${result.path}`, "success");
+      if (result?.path) addSystemMessage(t.app.exported(result.path), "success");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
+      setError(err instanceof Error ? err.message : t.errors.exportFailed);
     }
   }, [addSystemMessage, compactSend, setError]);
 
@@ -243,16 +247,16 @@ export function App() {
       };
       addSystemMessage(
         [
-          "Session stats",
-          `Messages: ${stats.totalMessages} (${stats.userMessages} user, ${stats.assistantMessages} assistant)`,
-          `Tool calls: ${stats.toolCalls}`,
-          stats.tokens ? `Context: ~${formatTokens(stats.tokens.input || stats.tokens.total || 0)} tokens` : "",
+          t.app.statsTitle,
+          t.app.statsMessages(stats.totalMessages ?? 0, stats.userMessages ?? 0, stats.assistantMessages ?? 0),
+          t.app.statsToolCalls(stats.toolCalls ?? 0),
+          stats.tokens ? t.app.statsContext(formatTokens(stats.tokens.input || stats.tokens.total || 0)) : "",
         ]
           .filter(Boolean)
           .join("\n"),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Stats failed");
+      setError(err instanceof Error ? err.message : t.errors.statsFailed);
     }
   }, [addSystemMessage, compactSend, setError]);
 
@@ -302,12 +306,12 @@ export function App() {
         }
         if (result.action === "copy") {
           if (result.text) await copyText(result.text);
-          addSystemMessage(result.message ?? "Copied", "success");
+          addSystemMessage(result.message ?? t.app.copied, "success");
           return;
         }
         if (result.message) addSystemMessage(result.message, result.handled === false ? "error" : "info");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Command failed");
+        setError(err instanceof Error ? err.message : t.errors.commandFailed);
       }
     },
     [addSystemMessage, compactSend, openModelPicker, openSettings, setError],
@@ -317,7 +321,7 @@ export function App() {
     async (session: SessionSummary) => {
       setSessions(null);
       if (session.current) {
-        addSystemMessage("That session is already open", "info");
+        addSystemMessage(t.app.sessionAlreadyOpen, "info");
         return;
       }
       try {
@@ -326,7 +330,7 @@ export function App() {
           | undefined;
         if (result?.message) addSystemMessage(result.message, result.handled === false ? "error" : "info");
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Switch failed");
+        setError(err instanceof Error ? err.message : t.errors.switchFailed);
       }
     },
     [addSystemMessage, compactSend, setError],
@@ -341,7 +345,7 @@ export function App() {
   const editMessage = useCallback(
     async (entryId: string, message: string) => {
       if (usePiWebUiStore.getState().loadingTreeEntryId || usePiWebUiStore.getState().chatStatus !== "ready") {
-        throw new Error("Wait for the current operation to finish");
+        throw new Error(t.app.waitForOperation);
       }
       const original = usePiWebUiStore
         .getState()
@@ -350,7 +354,7 @@ export function App() {
       setLoadingTreeEntryId(entryId);
       try {
         const result = (await compactSend("navigate_tree", { entryId })) as { cancelled?: boolean };
-        if (result?.cancelled) throw new Error("Navigation cancelled");
+        if (result?.cancelled) throw new Error(t.app.navigationCancelled);
         const sync = await compactSend("sync_request");
         usePiWebUiStore.getState().applyStateSync(sync as StateSyncPayload);
         await sendPrompt({ message, images });
@@ -387,7 +391,7 @@ export function App() {
       await compactSend("set_thinking_level", { level });
       setThinkingLevel(level);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to change thinking level");
+      setError(error instanceof Error ? error.message : t.errors.thinkingFailed);
     }
   };
 
@@ -398,32 +402,32 @@ export function App() {
 
   const commandActions = [
     {
-      label: "Compact",
-      desc: "Compact context to save tokens",
+      label: t.commands.compactLabel,
+      desc: t.commands.compactDesc,
       icon: ArchiveIcon,
       action: compactContext,
     },
     {
-      label: "Files",
-      desc: "Browse workspace files",
+      label: t.commands.filesLabel,
+      desc: t.commands.filesDesc,
       icon: FolderTreeIcon,
       action: () => void openFiles(),
     },
     {
-      label: "Export HTML",
-      desc: "Export current session as HTML",
+      label: t.commands.exportLabel,
+      desc: t.commands.exportDesc,
       icon: DownloadIcon,
       action: exportHtml,
     },
     {
-      label: "Session Stats",
-      desc: "Show message and tool call counts",
+      label: t.commands.statsLabel,
+      desc: t.commands.statsDesc,
       icon: BarChart3Icon,
       action: showSessionStats,
     },
     {
-      label: "Expand All Tools",
-      desc: "Open every tool card",
+      label: t.commands.expandToolsLabel,
+      desc: t.commands.expandToolsDesc,
       icon: PanelLeftOpenIcon,
       action: () => {
         toggleAllTools(true);
@@ -431,8 +435,8 @@ export function App() {
       },
     },
     {
-      label: "Collapse All Tools",
-      desc: "Close every tool card",
+      label: t.commands.collapseToolsLabel,
+      desc: t.commands.collapseToolsDesc,
       icon: PanelLeftCloseIcon,
       action: () => {
         toggleAllTools(false);
@@ -443,7 +447,7 @@ export function App() {
 
   return (
     <TooltipProvider>
-      <main className="flex h-full min-h-0 flex-col bg-background text-foreground">
+      <main className="flex h-full min-h-0 flex-col bg-background text-foreground" key={language}>
         <AppHeader
           connection={connection}
           gitStatus={gitStatus}
@@ -472,9 +476,9 @@ export function App() {
                 <ConversationContent className="mx-auto w-full max-w-3xl gap-3 px-4 py-6">
                   {items.length === 0 ? (
                     <ConversationEmptyState
-                      description="Connect to the running Pi session and send a message."
+                      description={t.app.emptyDescription}
                       icon={<img alt="" className="size-16" height={64} src="/logo.svg" width={64} />}
-                      title="Pi Web UI"
+                      title={t.app.title}
                     />
                   ) : (
                     transcriptSections.map((section, index) => {
@@ -551,12 +555,12 @@ export function App() {
                 role="status"
               >
                 <LoaderCircleIcon aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
-                Compacting context…
+                {t.app.compactionRunning}
               </div>
             )}
             {compaction && compaction.status !== "running" && (
               <div className="mx-auto w-full max-w-3xl px-4 py-2 text-destructive text-sm" role="alert">
-                {compaction.status === "cancelled" ? "Compaction cancelled" : compaction.message || "Compaction failed"}
+                {compaction.status === "cancelled" ? t.app.compactionCancelled : compaction.message || t.app.compactionFailed}
               </div>
             )}
 
@@ -610,10 +614,12 @@ export function App() {
         {settingsOpen && (
           <SettingsPanel
             authConfigured={authConfigured}
+            language={language}
             authEnabled={authEnabled}
             autoCompaction={autoCompaction}
             onClose={() => setSettingsOpen(false)}
             onRenameSession={renameActiveSession}
+            onSetLanguage={setLanguage}
             onSetAutoCompaction={setAutoCompactionRemote}
             lightPalette={lightPalette}
             onSetLightPalette={setLightPalette}

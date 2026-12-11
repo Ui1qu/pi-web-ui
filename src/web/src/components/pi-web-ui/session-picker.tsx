@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 
+import { useStrings } from "../../core/i18n";
 import type { SessionSummary } from "../../core/types";
 import { Modal } from "./modal";
 
@@ -25,8 +26,9 @@ export function SessionPicker({
   onSelect: (session: SessionSummary) => void;
   sessions: SessionSummary[];
 }) {
+  const t = useStrings();
   return (
-    <Modal onClose={onClose} title="Resume Session">
+    <Modal onClose={onClose} title={t.sessionPicker.title}>
       <div className="max-h-96 overflow-y-auto">
         {sessions.map((session) => (
           <button
@@ -41,7 +43,7 @@ export function SessionPicker({
               </span>
               {session.current && (
                 <span className="shrink-0 rounded border px-1 text-[10px] text-muted-foreground uppercase">
-                  current
+                  {t.sessionPicker.current}
                 </span>
               )}
               <span className="ml-auto shrink-0 text-muted-foreground text-xs">{formatTime(session.updatedAt)}</span>
@@ -53,12 +55,12 @@ export function SessionPicker({
           </button>
         ))}
         {sessions.length === 0 && (
-          <div className="px-3 py-8 text-center text-muted-foreground text-sm">No sessions found</div>
+          <div className="px-3 py-8 text-center text-muted-foreground text-sm">{t.sessionPicker.empty}</div>
         )}
       </div>
       <div className="mt-4 flex justify-end">
         <Button onClick={onClose} type="button" variant="outline">
-          Close
+          {t.common.close}
         </Button>
       </div>
     </Modal>

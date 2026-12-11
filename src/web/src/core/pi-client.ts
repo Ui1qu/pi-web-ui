@@ -1,3 +1,4 @@
+import { strings } from "./i18n/language";
 import type { WsError, WsEvent, WsRequest, WsResponse } from "./types";
 import { wsUrl } from "./ws";
 
@@ -54,12 +55,12 @@ export class PiClient {
             pending.resolve(data.result);
             if (pending.method === "prompt") this.options.onPromptResponse();
           } else {
-            pending.reject(new Error(data.error || "Request failed"));
+            pending.reject(new Error(data.error || strings().errors.requestFailed));
           }
         } else if (data.type === "event") {
           this.options.onEvent(data);
         } else if (data.type === "error") {
-          this.options.onError(data.message || "Server error");
+          this.options.onError(data.message || strings().errors.serverError);
         }
       } catch (error) {
         console.error("[pi-web-ui] Failed to parse WebSocket message", error);
@@ -68,7 +69,7 @@ export class PiClient {
 
     ws.onerror = () => {
       if (this.ws !== ws) return;
-      this.options.onError("WebSocket error");
+      this.options.onError(strings().errors.socketError);
     };
 
     ws.onclose = () => {
@@ -77,7 +78,7 @@ export class PiClient {
       // A lost response must not leave navigation or Save & Send waiting forever.
       // Never replay a mutation whose result is unknown after reconnecting.
       for (const pending of this.pendingRequests.values())
-        pending.reject(new Error("Connection lost; reconnect before retrying"));
+        pending.reject(new Error(strings().errors.connectionLost));
       this.pendingRequests.clear();
       this.queuedRequests.length = 0;
       this.options.onConnectionChange("disconnected");
@@ -93,7 +94,7 @@ export class PiClient {
   send(method: string, params?: Record<string, unknown>) {
     return new Promise<unknown>((resolve, reject) => {
       if (method === "prompt" && this.ws?.readyState !== WebSocket.OPEN) {
-        reject(new Error("Not connected to Pi"));
+        reject(new Error(strings().errors.notConnected));
         return;
       }
       this.requestCounter += 1;
@@ -125,7 +126,7 @@ export class PiClient {
     this.ws?.close();
     this.ws = null;
     for (const pending of this.pendingRequests.values()) {
-      pending.reject(new Error("Client disconnected"));
+      pending.reject(new Error(strings().errors.clientDisconnected));
     }
     this.pendingRequests.clear();
     this.queuedRequests.length = 0;

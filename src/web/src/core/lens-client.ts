@@ -1,4 +1,5 @@
 import type { FileLinesResult, LensReference } from "./lens-reference";
+import { strings } from "./i18n/language";
 import { usePiWebUiStore } from "./store";
 
 export type LensPanelTab = {
@@ -40,7 +41,7 @@ export function getFileLines(
   refresh = false,
 ): Promise<FileLinesResult> {
   const { connection, send } = usePiWebUiStore.getState();
-  if (connection !== "connected") return Promise.reject(new Error("Not connected to Pi"));
+  if (connection !== "connected") return Promise.reject(new Error(strings().errors.notConnected));
   const filename = choices.get(path) ?? path;
   const requests = "whole" in read ? files : previews;
   if (refresh) {
@@ -102,7 +103,7 @@ export async function openLensFile(
       current.upsertRightPanelTab({ ...tab, result }, id);
       return;
     }
-    if (reference.first > Math.max(1, result.lines.length)) throw new Error("Line number is outside the file");
+    if (reference.first > Math.max(1, result.lines.length)) throw new Error(strings().lens.lineOutside);
     const canonicalId = `lens:file:${result.path}` as const;
     const existing = current.rightPanelTabs.find((candidate) => candidate.id === canonicalId);
     if (existing?.kind === "lens" && existing.revision > tab.revision) {
@@ -123,7 +124,7 @@ export async function openLensFile(
     const current = usePiWebUiStore.getState();
     if (current.rightPanelTabs.includes(tab)) {
       current.upsertRightPanelTab(
-        { ...tab, error: error instanceof Error ? error.message : "File cannot be read" },
+        { ...tab, error: error instanceof Error ? error.message : strings().lens.cannotRead },
         id,
       );
     }

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { strings } from "../../../core/i18n/language";
 import type { DilHandler, ResolvedProps } from "../render-tree";
 import { useDilRuntime } from "../runtime-context";
 
@@ -50,16 +51,16 @@ export function ControlButton({ props, children }: ControlProps) {
         disabled={blocked || sending}
         onClick={onClick}
         size={buttonSize(props.size)}
-        title={sends ? "Sends a new message" : undefined}
+        title={sends ? strings().dil.sendsNewMessage : undefined}
         type="button"
         variant={color === "primary" || sends ? "default" : "outline"}
       >
         {children}
-        {sending && <Spinner aria-label="Sending" className="size-3" />}
+        {sending && <Spinner aria-label={strings().dil.sending} className="size-3" />}
       </Button>
       {failed && (
         <span className="text-destructive text-xs" role="alert">
-          Could not send. Pi may be busy or disconnected.
+          {strings().dil.sendFailed}
         </span>
       )}
     </span>

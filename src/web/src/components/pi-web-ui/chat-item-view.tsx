@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { useStrings } from "../../core/i18n";
 import { usePiWebUiStore } from "../../core/store";
 import { formatToolSummary, isToolExpandable } from "../../core/tool-summary";
 import type { ChatItem } from "../../core/types";
@@ -38,6 +39,7 @@ export function ChatItemView({
   reasoningRow?: boolean;
   theme: "light" | "dark";
 }) {
+  const t = useStrings();
   const item = usePiWebUiStore((state) =>
     transcriptItem.kind === "message" && transcriptItem.streaming && state.streamingMessage?.id === transcriptItem.id
       ? state.streamingMessage
@@ -99,8 +101,8 @@ export function ChatItemView({
         <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-muted-foreground hover:text-foreground">
           <span>
             {typeof tokensBefore === "number"
-              ? `Compacted from ${tokensBefore.toLocaleString("en-US")} tokens`
-              : "Context compacted"}
+              ? t.transcript.compactedFrom(tokensBefore.toLocaleString("en-US"))
+              : t.transcript.contextCompacted}
           </span>
           <ChevronRightIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
         </CollapsibleTrigger>
@@ -108,7 +110,8 @@ export function ChatItemView({
           <MessageResponse mode="static">{item.summary}</MessageResponse>
           {!!billed && (
             <p className="text-muted-foreground text-xs">
-              {billed.toLocaleString("en-US")} tokens billed{cost >= 0.01 && ` (~$${cost.toFixed(2)})`}
+              {t.transcript.tokensBilled(billed.toLocaleString("en-US"))}
+              {cost >= 0.01 && ` (~$${cost.toFixed(2)})`}
             </p>
           )}
         </CollapsibleContent>
@@ -146,7 +149,7 @@ export function ChatItemView({
             trailing={
               item.name === "bash" && item.exitCode !== undefined ? (
                 <span className={cn("font-mono text-xs", item.exitCode !== 0 && "text-destructive")}>
-                  Exit {item.exitCode}
+                  {t.tools.exitCode(item.exitCode)}
                 </span>
               ) : undefined
             }
@@ -166,7 +169,7 @@ export function ChatItemView({
     return (
       <Reasoning className="mb-0" isStreaming={Boolean(item.thinking)}>
         <ReasoningTrigger reasoning={item.reasoning} />
-        <ReasoningContent data-quote-source="Assistant reasoning">{item.reasoning ?? ""}</ReasoningContent>
+        <ReasoningContent data-quote-source={t.transcript.assistantReasoning}>{item.reasoning ?? ""}</ReasoningContent>
       </Reasoning>
     );
   }
@@ -185,7 +188,7 @@ export function ChatItemView({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button
-              aria-label="Message actions"
+              aria-label={t.transcript.messageActions}
               className="absolute -top-3 right-0 z-10 size-7 rounded-full bg-background shadow-xs transition-opacity [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100"
               size="icon"
               variant="outline"
@@ -194,19 +197,19 @@ export function ChatItemView({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44 rounded-lg">
-            <DropdownMenuItem onSelect={() => onQuote({ id: nanoid(), source: "Assistant", text: item.text })}>
+            <DropdownMenuItem onSelect={() => onQuote({ id: nanoid(), source: t.transcript.assistant, text: item.text })}>
               <QuoteIcon />
-              Add to Chat
+              {t.transcript.addToChat}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => void onCopy(item.text)}>
               <CopyIcon />
-              Copy as Markdown
+              {t.transcript.copyAsMarkdown}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       )}
       <MessageContent className={cn("w-full", item.streaming && 'after:ml-1 after:animate-pulse after:content-["▋"]')}>
-        <div data-quote-source="Assistant">
+        <div data-quote-source={t.transcript.assistant}>
           <DilHostContext.Provider value={dilHost}>
             <DilRenderer
               inlineContent={lensEnabled && !item.streaming ? LensInline : undefined}

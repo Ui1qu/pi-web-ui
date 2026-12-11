@@ -7,6 +7,7 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
+import { useStrings } from "../../core/i18n";
 import type { ChatSubmitStatus, ConnectionState, FileMatch, UiCommand } from "../../core/types";
 import { ComposerMenu, type ComposerMenuItem } from "./composer-menu";
 import { ComposerStats } from "./composer-stats";
@@ -204,6 +205,7 @@ export function ChatInput({
     [filteredCommands, focusComposer, onValueChange, runCommand],
   );
 
+  const t = useStrings();
   const selectFile = useCallback(
     (index: number) => {
       const match = files[index];
@@ -244,7 +246,9 @@ export function ChatInput({
   if (viewingHistory) {
     return (
       <footer className="shrink-0 bg-background/95 px-4 py-3">
-        <div className="mx-auto w-full max-w-3xl text-center text-muted-foreground text-sm py-4">Viewing history</div>
+        <div className="mx-auto w-full max-w-3xl text-center text-muted-foreground text-sm py-4">
+          {t.composer.viewingHistory}
+        </div>
       </footer>
     );
   }
@@ -253,7 +257,13 @@ export function ChatInput({
   const canSubmit = !disabled && connection === "connected" && !busy;
   const menuOpen = trigger !== null && items.length > 0;
   const placeholder =
-    trigger?.kind === "file" && searching ? "Searching files…" : trigger === null ? "" : undefined;
+    trigger?.kind === "file" && searching
+      ? t.composer.searchingFiles
+      : trigger === null
+        ? ""
+        : trigger.kind === "command"
+          ? undefined
+          : t.composer.placeholder;
 
   return (
     <footer className="shrink-0 bg-background/95 px-4 py-3">
@@ -264,16 +274,16 @@ export function ChatInput({
               activeIndex={activeIndex}
               emptyText={
                 trigger.kind === "command"
-                  ? `No command matches /${trigger.query}`
+                  ? t.composer.noCommandMatches(trigger.query)
                   : searching
-                    ? "Searching…"
-                    : `No files match @${trigger.query}`
+                    ? t.composer.searching
+                    : t.composer.noFilesMatch(trigger.query)
               }
               items={items}
               onHover={setActiveIndex}
               onSelect={selectItem}
               title={
-                trigger.kind === "command" ? "Slash commands" : `Files${files.length ? ` · ${files.length}` : ""}`
+                trigger.kind === "command" ? t.composer.slashCommands : t.composer.fileList(files.length)
               }
             />
           )}
@@ -294,7 +304,7 @@ export function ChatInput({
             <PromptAttachmentPreview />
             <PromptInputBody>
               <PromptInputTextarea
-                aria-label="Message Pi"
+                aria-label={t.composer.messagePi}
                 disabled={disabled}
                 className="min-h-20 resize-none"
                 onChange={(event) => {

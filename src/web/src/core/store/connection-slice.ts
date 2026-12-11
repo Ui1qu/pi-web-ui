@@ -1,3 +1,4 @@
+import { strings } from "../i18n/language";
 import type { ConnectionSlice, StoreSlice } from "./types";
 
 export const createConnectionSlice: StoreSlice<ConnectionSlice> = (set, get) => ({
@@ -10,7 +11,7 @@ export const createConnectionSlice: StoreSlice<ConnectionSlice> = (set, get) => 
 
   send: async (method, params) => {
     const client = get().client;
-    if (!client) throw new Error("Pi client is not connected");
+    if (!client) throw new Error(strings().errors.clientNotConnected);
     return client.send(method, params);
   },
 

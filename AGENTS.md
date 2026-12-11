@@ -49,6 +49,10 @@
 │   │   │   ├── format.ts        # Display formatting utilities
 │   │   │   ├── tool-summary.ts
 │   │   │   ├── constants.ts
+│   │   │   ├── i18n/            # en/zh dictionaries + language preference
+│   │   │   │   ├── dictionary.ts  # `en` is the source of truth, `zh` satisfies Strings
+│   │   │   │   ├── language.ts    # active strings for non-React code (no store import)
+│   │   │   │   └── index.ts       # `useStrings()` hook
 │   │   │   ├── dil/             # Dynamic Interface Language
 │   │   │   └── store/           # Zustand slices + event dispatcher
 │   │   └── components/
@@ -99,7 +103,13 @@ Per `docs/adr/0002-web-ui-extension-event-protocol.md`: Mirror Server forwards e
 
 ### Product language
 
-**Rule**: All UI text is English.
+**Rule**: Every user-facing string comes from `src/web/src/core/i18n` — never hardcode UI text in components.
+
+- `src/web/src/core/i18n/dictionary.ts` owns both tables. `en` is the source of truth (`Strings = typeof en`), so `zh` must satisfy the same shape and a missing or extra key fails `tsc`.
+- The default language is Chinese. Settings → Language offers `跟随系统 / English / 中文`, persisted in `localStorage` under `pi-web-ui-language`; the browser locale is only consulted for the `system` option.
+- React components call `useStrings()` so they re-render when the language changes. Non-React helpers (`core/tool-summary.ts`, `core/format.ts`, store slices) call `strings()` from `i18n/language.ts`, which must stay store-free to avoid import cycles.
+- Interpolated text is a dictionary function (`t.files.download(name)`), never string concatenation, so word order can differ per language.
+- Extension-side text (`extensions/`) stays English: the browser localizes its own chrome, and server errors surface verbatim.
 
 ### Explicit Web UI activation
 

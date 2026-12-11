@@ -54,6 +54,7 @@ See [docs/configuration.md](docs/configuration.md) for environment variables, `s
 - [x] Session picker for `/resume`
 - [x] Git Diff Panel
 - [x] Files tab (default panel): lazy workspace tree, fuzzy filter, image preview, file download
+- [x] Chinese UI by default, English switchable (Settings → Language; `?lang=en` per page)
 - [x] Edit Message (inline rollback & resend; enabled by `/webui`)
 - [x] Add to Chat
 - [x] Git Diff Comment

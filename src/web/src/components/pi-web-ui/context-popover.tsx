@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 import { formatTokens } from "../../core/format";
+import { useStrings } from "../../core/i18n";
 import type { Usage } from "../../core/types";
 
 export function ContextPopover({
@@ -20,6 +21,7 @@ export function ContextPopover({
   /** Provider-reported occupancy; falls back to the last prompt when absent. */
   usedTokens?: number | null;
 }) {
+  const t = useStrings();
   const input = lastUsage?.input || 0;
   const cacheRead = lastUsage?.cacheRead || 0;
   const cacheWrite = lastUsage?.cacheWrite || 0;
@@ -27,17 +29,17 @@ export function ContextPopover({
   const totalUsed = Math.max(0, usedTokens ?? input + cacheRead + cacheWrite);
   const available = Math.max(0, contextWindowSize - totalUsed);
   const segments = [
-    { label: "Cached", value: cacheRead, className: "bg-sky-500" },
-    { label: "Input", value: input, className: "bg-amber-500" },
-    ...(cacheWrite > 0 ? [{ label: "Cache write", value: cacheWrite, className: "bg-violet-500" }] : []),
-    { label: "Available", value: available, className: "bg-muted" },
+    { label: t.composer.cached, value: cacheRead, className: "bg-sky-500" },
+    { label: t.composer.input, value: input, className: "bg-amber-500" },
+    ...(cacheWrite > 0 ? [{ label: t.composer.cacheWrite, value: cacheWrite, className: "bg-violet-500" }] : []),
+    { label: t.composer.available, value: available, className: "bg-muted" },
   ];
   const percent = contextWindowSize ? Math.round((totalUsed / contextWindowSize) * 100) : 0;
 
   return (
     <div className={cn("w-80 rounded-lg border bg-popover p-4 shadow-lg", className ?? "absolute right-4 top-4 z-20")}>
       <div className="mb-3 flex items-center justify-between">
-        <div className="font-medium text-sm">Context Window</div>
+        <div className="font-medium text-sm">{t.composer.contextWindow}</div>
         <Button onClick={onClose} size="icon-sm" type="button" variant="ghost">
           <XIcon className="size-4" />
         </Button>

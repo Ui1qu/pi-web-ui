@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import type { LanguagePreference } from "../i18n/dictionary";
 import type { PiClient } from "../pi-client";
 import type {
   ChatItem,
@@ -86,6 +87,7 @@ export type SettingsSlice = {
   themeMode: ThemeMode;
   lightPalette: LightPalette;
   showThinking: boolean;
+  language: LanguagePreference;
   refreshSettingsState: () => Promise<void>;
   refreshAuthState: () => Promise<void>;
   setAvailableModels: (models: ModelInfo[]) => void;
@@ -97,6 +99,7 @@ export type SettingsSlice = {
   setThemeMode: (mode: ThemeMode) => void;
   setLightPalette: (palette: LightPalette) => void;
   setShowThinking: (show: boolean) => void;
+  setLanguage: (language: LanguagePreference) => void;
   cycleThinking: () => Promise<void>;
   selectModel: (model: ModelInfo) => Promise<void>;
   setAutoCompactionRemote: (enabled: boolean) => Promise<void>;

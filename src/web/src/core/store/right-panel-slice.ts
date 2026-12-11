@@ -1,3 +1,4 @@
+import { strings } from "../i18n/language";
 import type { FileListResult, FilesDirectoryState, FilesPanelTab, GitStatusResult } from "../types";
 import type { RightPanelSlice, StoreSlice } from "./types";
 
@@ -35,7 +36,7 @@ const loadDirectory = async (set: SetState, get: GetState, path: string) => {
       showHidden: true,
     })) as FileListResult;
     if (!result || typeof result.path !== "string" || !Array.isArray(result.items)) {
-      throw new Error("Unexpected directory listing");
+      throw new Error(strings().files.unexpectedListing);
     }
     const { items } = result;
     updateFilesTab(set, (tab) => {
@@ -55,7 +56,7 @@ const loadDirectory = async (set: SetState, get: GetState, path: string) => {
       return { ...tab, dirs, root: tab.root ?? result.path, updatedAt: Date.now() };
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Failed to read directory";
+    const message = error instanceof Error ? error.message : strings().files.readFailed;
     updateFilesTab(set, (tab) => {
       const dirs = { ...tab.dirs };
       delete dirs[""];
@@ -96,7 +97,7 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
     get().upsertRightPanelTab({
       id: "git-diff",
       kind: "git-diff",
-      title: "Changes",
+      title: strings().gitDiff.title,
       branch: status?.branch ?? null,
       isRepo: status?.isRepo,
       loading: true,
@@ -130,7 +131,7 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
                 ...tab,
                 branch: status?.branch ?? null,
                 isRepo: status?.isRepo,
-                error: error instanceof Error ? error.message : "Failed to load git diff",
+                error: error instanceof Error ? error.message : strings().gitDiff.loadingFailed,
                 loading: false,
                 updatedAt: Date.now(),
               }
@@ -147,7 +148,7 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
       get().upsertRightPanelTab({
         id: FILES_TAB_ID,
         kind: "files",
-        title: "Files",
+        title: strings().files.title,
         root: null,
         dirs: {},
         expanded: [],

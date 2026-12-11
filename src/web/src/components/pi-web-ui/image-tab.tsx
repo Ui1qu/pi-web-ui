@@ -2,11 +2,13 @@ import { DownloadIcon, LoaderCircleIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { workspaceFileUrl } from "../../core/file-url";
+import { useStrings } from "../../core/i18n";
 import { formatBytes } from "../../core/format";
 import type { ImagePanelTab } from "../../core/types";
 
 /** Image preview for a workspace file. The file streams from the Pi extension. */
 export default function ImageTab({ tab }: { tab: ImagePanelTab }) {
+  const t = useStrings();
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   return (
@@ -20,27 +22,27 @@ export default function ImageTab({ tab }: { tab: ImagePanelTab }) {
         </div>
         <Button asChild size="sm" variant="ghost">
           <a
-            aria-label={`Download ${tab.title}`}
+            aria-label={t.image.download(tab.title)}
             download={tab.title}
             href={workspaceFileUrl(tab.path, { download: true })}
-            title="Download"
+            title={t.common.download}
           >
             <DownloadIcon className="size-4" />
-            <span className="hidden sm:inline">Download</span>
+            <span className="hidden sm:inline">{t.common.download}</span>
           </a>
         </Button>
       </div>
       <div className="grid min-h-0 flex-1 place-items-center overflow-auto bg-muted/30 p-3">
         {status === "error" ? (
           <p className="text-destructive text-sm" role="status">
-            This image cannot be displayed
+            {t.image.cannotDisplay}
           </p>
         ) : (
           <>
             {status === "loading" && (
               <div className="col-start-1 row-start-1 flex items-center gap-2 text-muted-foreground text-sm">
                 <LoaderCircleIcon aria-hidden="true" className="size-4 animate-spin" />
-                Loading image
+                {t.image.loading}
               </div>
             )}
             <img
