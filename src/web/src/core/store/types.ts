@@ -7,6 +7,7 @@ import type {
   ConnectionState,
   ContextUsage,
   ExtensionDialog,
+  FilesView,
   GitDiffResult,
   GitStatusResult,
   LightPalette,
@@ -130,6 +131,10 @@ export type RightPanelSlice = {
   refreshFilesTab: () => Promise<void>;
   /** Open an image file in the right panel preview. */
   openImageFile: (path: string, size?: number | null) => void;
+  /** Switch the file browser between the tree list and the icon grid. */
+  setFilesView: (view: FilesView) => void;
+  /** Show one directory in the icon grid, loading it on first visit. */
+  openFilesDirectory: (path: string) => void;
   refreshRightPanelTab: (tab: RightPanelTab) => void;
   closeRightPanelTab: (id: string) => void;
   setActiveRightPanelTabId: (id: string | null) => void;

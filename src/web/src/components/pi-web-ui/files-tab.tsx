@@ -6,6 +6,8 @@ import {
   FolderIcon,
   FolderOpenIcon,
   ImageIcon,
+  LayoutGridIcon,
+  ListIcon,
   LoaderCircleIcon,
   SearchIcon,
 } from "lucide-react";
@@ -16,7 +18,7 @@ import { isImagePath, workspaceFileUrl } from "../../core/file-url";
 import { useStrings } from "../../core/i18n";
 import { openLensFile } from "../../core/lens-client";
 import { usePiWebUiStore } from "../../core/store";
-import type { FileMatch, FilesPanelTab } from "../../core/types";
+import type { FileMatch, FilesPanelTab, FileTreeEntry } from "../../core/types";
 
 const INDENT = 12;
 
@@ -32,23 +34,29 @@ const IDLE_SEARCH: SearchState = { status: "idle", query: "", matches: [] };
 const rowClass =
   "flex min-w-0 flex-1 items-center gap-1 rounded-sm py-1 pr-1 text-left text-sm hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none";
 
+const tileButtonClass =
+  "flex w-full flex-col items-center gap-1 rounded-md p-2 text-center hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none";
+
 /**
- * Workspace file browser shown in the right panel. Directories expand on demand,
- * clicking a file opens it in a Lens tab (text) or an image preview, and every row
- * exposes a download action. Typing in the filter searches the whole workspace
- * instead of the loaded directories only.
+ * Workspace file browser shown in the right panel. It offers a lazy tree (`list`) and a
+ * one-directory-at-a-time icon grid (`icons`); clicking a file opens it in a Lens tab
+ * (text) or an image preview, and every entry exposes a download action. Typing in the
+ * filter searches the whole workspace instead of the loaded directories only.
  */
 export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
   const t = useStrings();
   const send = usePiWebUiStore((state) => state.send);
   const connection = usePiWebUiStore((state) => state.connection);
   const toggleFilesDirectory = usePiWebUiStore((state) => state.toggleFilesDirectory);
+  const openFilesDirectory = usePiWebUiStore((state) => state.openFilesDirectory);
+  const setFilesView = usePiWebUiStore((state) => state.setFilesView);
   const openImageFile = usePiWebUiStore((state) => state.openImageFile);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<SearchState>(IDLE_SEARCH);
 
   const trimmed = query.trim();
   const rows = useMemo(() => buildRows(tab), [tab]);
+  const currentDir = tab.path && tab.dirs[tab.path] ? tab.path : tab.root;
 
   useEffect(() => {
     if (!trimmed || connection !== "connected") {
@@ -84,8 +92,48 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
   return (
     <section aria-label={t.files.ariaLabel} className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 space-y-2 border-b px-3 py-2">
-        <div className="truncate font-mono text-muted-foreground text-xs" title={tab.root ?? t.files.workspaceRoot}>
-          {tab.root ?? t.files.workspaceRoot}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            {tab.view === "icons" ? (
+              <Breadcrumbs
+                root={tab.root}
+                current={currentDir}
+                onNavigate={openFilesDirectory}
+                rootLabel={t.files.workspaceRoot}
+              />
+            ) : (
+              <div className="truncate font-mono text-muted-foreground text-xs" title={tab.root ?? t.files.workspaceRoot}>
+                {tab.root ?? t.files.workspaceRoot}
+              </div>
+            )}
+          </div>
+          <div
+            aria-label={t.files.viewMode}
+            className="flex shrink-0 items-center gap-0.5 rounded-md bg-muted/60 p-0.5"
+            role="group"
+          >
+            {(
+              [
+                { view: "list", label: t.files.listView, Icon: ListIcon },
+                { view: "icons", label: t.files.iconsView, Icon: LayoutGridIcon },
+              ] as const
+            ).map(({ view, label, Icon }) => (
+              <button
+                aria-label={label}
+                aria-pressed={tab.view === view}
+                className={cn(
+                  "grid size-6 place-items-center rounded-sm text-muted-foreground hover:text-foreground",
+                  tab.view === view && "bg-card text-foreground shadow-xs",
+                )}
+                key={view}
+                onClick={() => setFilesView(view)}
+                title={label}
+                type="button"
+              >
+                <Icon className="size-3.5" />
+              </button>
+            ))}
+          </div>
         </div>
         <div className="relative">
           <SearchIcon
@@ -103,13 +151,23 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-auto py-1" role="tree">
+      <div
+        className={cn("min-h-0 flex-1 overflow-auto", tab.view === "icons" && !searching ? "p-2" : "py-1")}
+        role={tab.view === "icons" && !searching ? "list" : "tree"}
+      >
         {searching ? (
           <SearchRows
             query={trimmed}
             search={search}
             onOpen={(match) => openFile(absolutePath(match.path))}
             downloadPath={absolutePath}
+          />
+        ) : tab.view === "icons" ? (
+          <IconGrid
+            tab={tab}
+            dirPath={currentDir}
+            onOpenDirectory={openFilesDirectory}
+            onOpenFile={openFile}
           />
         ) : (
           rows.map((row) => {
@@ -188,12 +246,134 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
   );
 }
 
-function DownloadLink({ name, path }: { name: string; path: string }) {
+function Breadcrumbs({
+  root,
+  current,
+  rootLabel,
+  onNavigate,
+}: {
+  root: string | null;
+  current: string | null;
+  rootLabel: string;
+  onNavigate: (path: string) => void;
+}) {
+  const relative =
+    root && current && current.startsWith(root) ? current.slice(root.length).replace(/^\//, "") : "";
+  const segments = relative ? relative.split("/").filter(Boolean) : [];
+  const label = root ? (root.split("/").filter(Boolean).at(-1) ?? rootLabel) : rootLabel;
+
+  return (
+    <nav aria-label={rootLabel} className="flex min-w-0 items-center gap-0.5 overflow-hidden text-xs">
+      <button
+        className="shrink-0 truncate rounded px-1 py-0.5 font-mono text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+        onClick={() => root && onNavigate(root)}
+        title={root ?? rootLabel}
+        type="button"
+      >
+        {label}
+      </button>
+      {segments.map((segment, index) => {
+        const path = [root, ...segments.slice(0, index + 1)].filter(Boolean).join("/");
+        const last = index === segments.length - 1;
+        return (
+          <span className="flex min-w-0 items-center gap-0.5" key={path}>
+            <ChevronRightIcon aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+            <button
+              className={cn(
+                "min-w-0 truncate rounded px-1 py-0.5 font-mono hover:bg-muted/60",
+                last ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+              )}
+              onClick={() => onNavigate(path)}
+              title={path}
+              type="button"
+            >
+              {segment}
+            </button>
+          </span>
+        );
+      })}
+    </nav>
+  );
+}
+
+function IconGrid({
+  tab,
+  dirPath,
+  onOpenDirectory,
+  onOpenFile,
+}: {
+  tab: FilesPanelTab;
+  dirPath: string | null;
+  onOpenDirectory: (path: string) => void;
+  onOpenFile: (path: string, size?: number | null) => void;
+}) {
+  const t = useStrings();
+  const dir = dirPath ? tab.dirs[dirPath] : undefined;
+
+  if (!dir) {
+    return (
+      <div className="flex items-center gap-2 px-3 py-1 text-muted-foreground text-sm" role="status">
+        <LoaderCircleIcon aria-hidden="true" className="size-3.5 animate-spin" />
+        {t.files.loading}
+      </div>
+    );
+  }
+  if (dir.error) {
+    return (
+      <p className="px-3 py-1 text-destructive text-sm" role="status">
+        {dir.error}
+      </p>
+    );
+  }
+  if (dir.items.length === 0) {
+    return (
+      <p className="px-3 py-1 text-muted-foreground text-sm" role="status">
+        {dir.loading ? t.files.loading : t.files.emptyFolder}
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid grid-cols-3 gap-1 sm:grid-cols-4">
+      {dir.items.map((item: FileTreeEntry) => (
+        <div className="group relative min-w-0" key={item.path} role="listitem">
+          <button
+            aria-label={item.name}
+            className={tileButtonClass}
+            onClick={() => (item.isDirectory ? onOpenDirectory(item.path) : onOpenFile(item.path, item.size))}
+            title={item.path}
+            type="button"
+          >
+            {item.isDirectory ? (
+              <FolderIcon aria-hidden="true" className="size-8 text-muted-foreground" />
+            ) : isImagePath(item.path) ? (
+              <img
+                alt=""
+                className="size-8 rounded-sm object-cover"
+                loading="lazy"
+                src={workspaceFileUrl(item.path)}
+              />
+            ) : (
+              <FileIcon aria-hidden="true" className="size-8 text-muted-foreground" />
+            )}
+            <span className="line-clamp-2 w-full break-all text-center text-xs leading-tight">{item.name}</span>
+          </button>
+          <DownloadLink className="absolute top-0.5 right-0.5 bg-popover/80" name={item.name} path={item.path} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function DownloadLink({ className, name, path }: { className?: string; name: string; path: string }) {
   const t = useStrings();
   return (
     <a
       aria-label={t.files.download(name)}
-      className="mr-1 shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
+      className={cn(
+        "shrink-0 rounded p-1 text-muted-foreground opacity-100 transition-opacity hover:bg-background hover:text-foreground [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100",
+        className,
+      )}
       download={name}
       href={workspaceFileUrl(path, { download: true })}
       title={t.files.download(name)}

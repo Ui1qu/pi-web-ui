@@ -309,6 +309,8 @@ export type FilesDirectoryState = {
   error?: string;
 };
 
+export type FilesView = "list" | "icons";
+
 export type FilesPanelTab = {
   id: "files";
   kind: "files";
@@ -317,8 +319,12 @@ export type FilesPanelTab = {
   root: string | null;
   /** Directory listings keyed by absolute directory path. */
   dirs: Record<string, FilesDirectoryState>;
-  /** Expanded directory paths. */
+  /** Expanded directory paths, used by the list view. */
   expanded: string[];
+  /** List (tree) or icons (browse one directory at a time). */
+  view: FilesView;
+  /** Directory shown in the icons view; null means the workspace root. */
+  path: string | null;
   updatedAt: number;
 };
 

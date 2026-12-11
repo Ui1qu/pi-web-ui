@@ -53,7 +53,7 @@ See [docs/configuration.md](docs/configuration.md) for environment variables, `s
 - [x] `@` workspace file mentions with fuzzy search
 - [ ] Session switching (`/new`, `/clone`, `/resume`) — terminal-only: it tears the extension down
 - [x] Git Diff Panel
-- [x] Files tab (default panel): lazy workspace tree, fuzzy filter, image preview, file download
+- [x] Files tab (default panel): lazy tree and icon-grid views, fuzzy filter, thumbnails, image preview, file download
 - [x] Chinese UI by default, English switchable (Settings → Language; `?lang=en` per page)
 - [x] Edit Message (inline rollback & resend; enabled by `/webui`)
 - [x] Add to Chat

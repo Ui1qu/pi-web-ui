@@ -47,6 +47,7 @@ const loadDirectory = async (set: SetState, get: GetState, path: string) => {
           ...tab,
           dirs: { [result.path]: { items, loading: false } },
           expanded: [],
+          path: null,
           root: result.path,
           updatedAt: Date.now(),
         };
@@ -152,6 +153,8 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
         root: null,
         dirs: {},
         expanded: [],
+        view: "list",
+        path: null,
         updatedAt: Date.now(),
       });
     }
@@ -169,11 +172,26 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
     if (!open && !tab.dirs[path]) void loadDirectory(set, get, path);
   },
 
+  setFilesView: (view) => {
+    updateFilesTab(set, (tab) => ({ ...tab, view, updatedAt: Date.now() }));
+  },
+
+  openFilesDirectory: (path) => {
+    const tab = findFilesTab(get);
+    if (!tab) return;
+    updateFilesTab(set, (current) => ({ ...current, path, updatedAt: Date.now() }));
+    if (!tab.dirs[path]) void loadDirectory(set, get, path);
+  },
+
   refreshFilesTab: async () => {
     const tab = findFilesTab(get);
     if (!tab) return;
     const expanded = tab.expanded.filter((path) => tab.dirs[path]);
-    await Promise.all([loadDirectory(set, get, ""), ...expanded.map((path) => loadDirectory(set, get, path))]);
+    const current = tab.path && tab.dirs[tab.path] ? [tab.path] : [];
+    await Promise.all([
+      loadDirectory(set, get, ""),
+      ...[...new Set([...expanded, ...current])].map((path) => loadDirectory(set, get, path)),
+    ]);
   },
 
   openImageFile: (path, size) => {
