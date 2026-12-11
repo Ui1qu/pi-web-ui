@@ -242,6 +242,8 @@ const MIME_TYPES: Record<string, string> = {
   ".map": "application/json",
   ".webmanifest": "application/manifest+json",
   ".png": "image/png",
+  ".bmp": "image/bmp",
+  ".avif": "image/avif",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
@@ -1453,6 +1455,57 @@ export default function (pi: ExtensionAPI) {
   }
 
   // ═══════════════════════════════════════
+  // Workspace files (preview and download)
+  // ═══════════════════════════════════════
+
+  const WORKSPACE_FILE_ROUTE = "/api/file";
+
+  /**
+   * Stream one workspace file to the browser. Only files under the session cwd are
+   * served, symlinks are resolved first, and `download=1` switches to an attachment.
+   */
+  function serveWorkspaceFile(req: http.IncomingMessage, res: http.ServerResponse) {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const requested = url.searchParams.get("path") ?? "";
+    if (!requested) {
+      res.writeHead(400);
+      res.end("path required");
+      return;
+    }
+    try {
+      const root = fs.realpathSync(sessionCwd(latestCtx));
+      const target = fs.realpathSync(requested);
+      if (target !== root && !target.startsWith(root + path.sep)) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+      const stat = fs.statSync(target);
+      if (!stat.isFile()) {
+        res.writeHead(404);
+        res.end("Not Found");
+        return;
+      }
+      const filename = path.basename(target);
+      const headers: http.OutgoingHttpHeaders = {
+        "Cache-Control": "no-store",
+        "Content-Length": stat.size,
+        "Content-Type": MIME_TYPES[path.extname(target).toLowerCase()] || "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (url.searchParams.get("download") === "1") {
+        const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+        headers["Content-Disposition"] = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+      }
+      res.writeHead(200, headers);
+      fs.createReadStream(target).pipe(res);
+    } catch {
+      res.writeHead(404);
+      res.end("Not Found");
+    }
+  }
+
+  // ═══════════════════════════════════════
   // File browser
   // ═══════════════════════════════════════
 
@@ -1533,7 +1586,13 @@ export default function (pi: ExtensionAPI) {
       rejectStart(error);
     };
 
-    server = http.createServer(serveStaticFile);
+    server = http.createServer((req, res) => {
+      if ((req.url ?? "").split("?")[0] === WORKSPACE_FILE_ROUTE) {
+        serveWorkspaceFile(req, res);
+        return;
+      }
+      serveStaticFile(req, res);
+    });
     wss = new WebSocketServer({ noServer: true });
 
     server.on("upgrade", (request, socket, head) => {

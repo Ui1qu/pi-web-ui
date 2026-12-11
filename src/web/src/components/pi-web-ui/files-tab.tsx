@@ -1,15 +1,18 @@
 import {
   ChevronDownIcon,
   ChevronRightIcon,
+  DownloadIcon,
   FileIcon,
   FolderIcon,
   FolderOpenIcon,
+  ImageIcon,
   LoaderCircleIcon,
   SearchIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { isImagePath, workspaceFileUrl } from "../../core/file-url";
 import { openLensFile } from "../../core/lens-client";
 import { usePiWebUiStore } from "../../core/store";
 import type { FileMatch, FilesPanelTab } from "../../core/types";
@@ -18,22 +21,27 @@ const INDENT = 12;
 
 type TreeRow =
   | { key: string; kind: "dir"; path: string; name: string; depth: number; expanded: boolean; loading: boolean }
-  | { key: string; kind: "file"; path: string; name: string; depth: number }
+  | { key: string; kind: "file"; path: string; name: string; depth: number; size: number | null; image: boolean }
   | { key: string; kind: "note"; depth: number; text: string; error: boolean };
 
 type SearchState = { status: "idle" | "loading" | "ready"; query: string; matches: FileMatch[] };
 
 const IDLE_SEARCH: SearchState = { status: "idle", query: "", matches: [] };
 
+const rowClass =
+  "flex min-w-0 flex-1 items-center gap-1 rounded-sm py-1 pr-1 text-left text-sm hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none";
+
 /**
- * Workspace file browser shown in the right panel. Directories expand on demand and
- * clicking a file opens it in a Lens tab. Typing in the filter searches the whole
- * workspace instead of the loaded directories only.
+ * Workspace file browser shown in the right panel. Directories expand on demand,
+ * clicking a file opens it in a Lens tab (text) or an image preview, and every row
+ * exposes a download action. Typing in the filter searches the whole workspace
+ * instead of the loaded directories only.
  */
 export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
   const send = usePiWebUiStore((state) => state.send);
   const connection = usePiWebUiStore((state) => state.connection);
   const toggleFilesDirectory = usePiWebUiStore((state) => state.toggleFilesDirectory);
+  const openImageFile = usePiWebUiStore((state) => state.openImageFile);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<SearchState>(IDLE_SEARCH);
 
@@ -63,15 +71,16 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
     };
   }, [trimmed, send, connection]);
 
-  const openFile = (path: string) => {
-    void openLensFile({ path, first: 1, last: 1 }, { knownPath: path });
+  const openFile = (path: string, size?: number | null) => {
+    if (isImagePath(path)) openImageFile(path, size ?? null);
+    else void openLensFile({ path, first: 1, last: 1 }, { knownPath: path });
   };
 
   const absolutePath = (relative: string) => (tab.root ? `${tab.root}/${relative}` : relative);
   const searching = trimmed.length > 0;
 
   return (
-    <section className="flex h-full min-h-0 flex-col" aria-label="Workspace files">
+    <section aria-label="Workspace files" className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 space-y-2 border-b px-3 py-2">
         <div className="truncate font-mono text-muted-foreground text-xs" title={tab.root ?? "Workspace root"}>
           {tab.root ?? "Workspace root"}
@@ -94,7 +103,12 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
 
       <div className="min-h-0 flex-1 overflow-auto py-1" role="tree">
         {searching ? (
-          <SearchRows search={search} query={trimmed} onOpen={(match) => openFile(absolutePath(match.path))} />
+          <SearchRows
+            query={trimmed}
+            search={search}
+            onOpen={(match) => openFile(absolutePath(match.path))}
+            downloadPath={absolutePath}
+          />
         ) : (
           rows.map((row) => {
             if (row.kind === "note") {
@@ -112,49 +126,56 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
                 </div>
               );
             }
+            const pad = { paddingLeft: 8 + row.depth * INDENT };
             if (row.kind === "dir") {
               return (
-                <button
-                  aria-expanded={row.expanded}
-                  aria-level={row.depth + 1}
-                  className="flex w-full min-w-0 items-center gap-1 px-2 py-1 text-left text-sm hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
-                  key={row.key}
-                  onClick={() => toggleFilesDirectory(row.path)}
-                  role="treeitem"
-                  style={{ paddingLeft: 8 + row.depth * INDENT }}
-                  title={row.path}
-                  type="button"
-                >
-                  {row.expanded ? (
-                    <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                  ) : (
-                    <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
-                  )}
-                  {row.expanded ? (
-                    <FolderOpenIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  ) : (
-                    <FolderIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  )}
-                  <span className="truncate">{row.name}</span>
-                  {row.loading && <LoaderCircleIcon className="size-3 shrink-0 animate-spin text-muted-foreground" />}
-                </button>
+                <div className="group flex items-center" key={row.key} style={pad}>
+                  <button
+                    aria-expanded={row.expanded}
+                    aria-level={row.depth + 1}
+                    className={rowClass}
+                    onClick={() => toggleFilesDirectory(row.path)}
+                    role="treeitem"
+                    title={row.path}
+                    type="button"
+                  >
+                    {row.expanded ? (
+                      <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                    )}
+                    {row.expanded ? (
+                      <FolderOpenIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                    ) : (
+                      <FolderIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                    )}
+                    <span className="truncate">{row.name}</span>
+                    {row.loading && <LoaderCircleIcon className="size-3 shrink-0 animate-spin text-muted-foreground" />}
+                  </button>
+                  <DownloadLink name={row.name} path={row.path} />
+                </div>
               );
             }
             return (
-              <button
-                aria-level={row.depth + 1}
-                className="flex w-full min-w-0 items-center gap-1 px-2 py-1 text-left text-sm hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
-                key={row.key}
-                onClick={() => openFile(row.path)}
-                role="treeitem"
-                style={{ paddingLeft: 8 + row.depth * INDENT }}
-                title={row.path}
-                type="button"
-              >
-                <span className="size-3.5 shrink-0" />
-                <FileIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                <span className="truncate">{row.name}</span>
-              </button>
+              <div className="group flex items-center" key={row.key} style={pad}>
+                <button
+                  aria-level={row.depth + 1}
+                  className={rowClass}
+                  onClick={() => openFile(row.path, row.size)}
+                  role="treeitem"
+                  title={row.path}
+                  type="button"
+                >
+                  <span className="size-3.5 shrink-0" />
+                  {row.image ? (
+                    <ImageIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  ) : (
+                    <FileIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  )}
+                  <span className="truncate">{row.name}</span>
+                </button>
+                <DownloadLink name={row.name} path={row.path} />
+              </div>
             );
           })
         )}
@@ -163,14 +184,30 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
   );
 }
 
+function DownloadLink({ name, path }: { name: string; path: string }) {
+  return (
+    <a
+      aria-label={`Download ${name}`}
+      className="mr-1 shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
+      download={name}
+      href={workspaceFileUrl(path, { download: true })}
+      title={`Download ${name}`}
+    >
+      <DownloadIcon aria-hidden="true" className="size-3.5" />
+    </a>
+  );
+}
+
 function SearchRows({
   search,
   query,
   onOpen,
+  downloadPath,
 }: {
   search: SearchState;
   query: string;
   onOpen: (match: FileMatch) => void;
+  downloadPath: (relative: string) => string;
 }) {
   if (search.status === "loading") {
     return (
@@ -190,17 +227,19 @@ function SearchRows({
   return (
     <>
       {search.matches.map((match) => (
-        <button
-          className="flex w-full min-w-0 items-baseline gap-2 px-3 py-1 text-left hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
-          key={match.path}
-          onClick={() => onOpen(match)}
-          role="treeitem"
-          title={match.path}
-          type="button"
-        >
-          <span className="truncate text-sm">{match.name}</span>
-          <span className="truncate text-muted-foreground text-xs">{match.dir}</span>
-        </button>
+        <div className="group flex items-center pl-3" key={match.path}>
+          <button
+            className="flex min-w-0 flex-1 items-baseline gap-2 rounded-sm py-1 pr-1 text-left hover:bg-muted/60 focus-visible:bg-muted focus-visible:outline-none"
+            onClick={() => onOpen(match)}
+            role="treeitem"
+            title={match.path}
+            type="button"
+          >
+            <span className="truncate text-sm">{match.name}</span>
+            <span className="truncate text-muted-foreground text-xs">{match.dir}</span>
+          </button>
+          <DownloadLink name={match.name} path={downloadPath(match.path)} />
+        </div>
       ))}
     </>
   );
@@ -239,7 +278,15 @@ function buildRows(tab: FilesPanelTab): TreeRow[] {
         });
         if (expanded) visit(item.path, depth + 1);
       } else {
-        rows.push({ key: `file:${item.path}`, kind: "file", path: item.path, name: item.name, depth });
+        rows.push({
+          key: `file:${item.path}`,
+          kind: "file",
+          path: item.path,
+          name: item.name,
+          depth,
+          size: item.size,
+          image: isImagePath(item.path),
+        });
       }
     }
   };

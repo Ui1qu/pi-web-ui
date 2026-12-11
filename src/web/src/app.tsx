@@ -451,7 +451,7 @@ export function App() {
           onOpenFiles={() => void openFiles()}
           onOpenGitDiff={openGitDiff}
           onOpenSettings={openSettings}
-          onToggleRightPanel={() => (rightPanelTabs.length ? toggleRightPanelVisible() : void openGitDiff())}
+          onToggleRightPanel={() => (rightPanelTabs.length ? toggleRightPanelVisible() : void openFiles())}
           rightPanelOpen={rightPanelOpen}
           isViewingOtherSession={false}
           modelLabel={modelLabel}

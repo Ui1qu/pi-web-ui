@@ -125,6 +125,8 @@ export type RightPanelSlice = {
   toggleFilesDirectory: (path: string) => void;
   /** Re-read the workspace root and every expanded directory. */
   refreshFilesTab: () => Promise<void>;
+  /** Open an image file in the right panel preview. */
+  openImageFile: (path: string, size?: number | null) => void;
   refreshRightPanelTab: (tab: RightPanelTab) => void;
   closeRightPanelTab: (id: string) => void;
   setActiveRightPanelTabId: (id: string | null) => void;

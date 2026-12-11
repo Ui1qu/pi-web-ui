@@ -322,7 +322,23 @@ export type FilesPanelTab = {
   updatedAt: number;
 };
 
-export type RightPanelTab = GitDiffPanelTab | FilesPanelTab | import("./lens-client").LensPanelTab;
+export type ImagePanelTab = {
+  id: `image:${string}`;
+  kind: "image";
+  title: string;
+  /** Absolute path of the image on the Pi host. */
+  path: string;
+  size: number | null;
+  /** Bumped on refresh so the browser reloads the file instead of its cache. */
+  version: number;
+  updatedAt: number;
+};
+
+export type RightPanelTab =
+  | GitDiffPanelTab
+  | FilesPanelTab
+  | ImagePanelTab
+  | import("./lens-client").LensPanelTab;
 
 export type ExtensionDialog = {
   id: string;

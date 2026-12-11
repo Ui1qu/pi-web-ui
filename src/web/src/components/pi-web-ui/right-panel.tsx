@@ -1,4 +1,4 @@
-import { FileCodeIcon, FolderTreeIcon, GitCompareIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
+import { FileCodeIcon, FolderTreeIcon, GitCompareIcon, ImageIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
 import {
   type CSSProperties,
   lazy,
@@ -18,6 +18,7 @@ import type { TranscriptQuote } from "./transcript-quote";
 
 const FilesTab = lazy(() => import("./files-tab"));
 const GitDiffTab = lazy(() => import("./git-diff-tab"));
+const ImageTab = lazy(() => import("./image-tab"));
 const LensFileTab = lazy(() => import("./lens-file-tab"));
 
 const DEFAULT_WIDTH = 460;
@@ -140,6 +141,8 @@ export function RightPanel({
                     <FileCodeIcon className="size-3.5 shrink-0" />
                   ) : tab.kind === "files" ? (
                     <FolderTreeIcon className="size-3.5 shrink-0" />
+                  ) : tab.kind === "image" ? (
+                    <ImageIcon className="size-3.5 shrink-0" />
                   ) : (
                     <GitCompareIcon className="size-3.5 shrink-0" />
                   )}
@@ -184,7 +187,9 @@ export function RightPanel({
                   ? "Loading file"
                   : activeTab.kind === "files"
                     ? "Loading files"
-                    : "Loading changes"}
+                    : activeTab.kind === "image"
+                      ? "Loading image"
+                      : "Loading changes"}
               </div>
             }
           >
@@ -192,6 +197,8 @@ export function RightPanel({
               <LensFileTab key={activeTab.id} tab={activeTab} />
             ) : activeTab.kind === "files" ? (
               <FilesTab tab={activeTab} />
+            ) : activeTab.kind === "image" ? (
+              <ImageTab tab={activeTab} />
             ) : (
               <GitDiffTab tab={activeTab} theme={theme} onQuote={onQuote} onRetry={() => onRefreshTab(activeTab)} />
             )}

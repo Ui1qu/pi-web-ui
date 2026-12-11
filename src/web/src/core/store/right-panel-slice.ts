@@ -175,9 +175,23 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
     await Promise.all([loadDirectory(set, get, ""), ...expanded.map((path) => loadDirectory(set, get, path))]);
   },
 
+  openImageFile: (path, size) => {
+    const title = path.slice(path.lastIndexOf("/") + 1) || path;
+    get().upsertRightPanelTab({
+      id: `image:${path}`,
+      kind: "image",
+      title,
+      path,
+      size: size ?? null,
+      updatedAt: Date.now(),
+      version: Date.now(),
+    });
+  },
+
   refreshRightPanelTab: (tab) => {
     if (tab.kind === "git-diff") void get().openGitDiff();
     else if (tab.kind === "files") void get().refreshFilesTab();
+    else if (tab.kind === "image") get().openImageFile(tab.path, tab.size);
   },
 
   closeRightPanelTab: (id) => {
