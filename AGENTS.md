@@ -1,5 +1,23 @@
 # AGENTS.md
 
+## 分支约定
+
+### 功能分支命名
+
+`<type>/<短横线小写描述>`，`type` 取 `feat` / `fix` / `refactor` / `chore` / `docs`，例如：
+
+- `feat/user-profile`
+- `fix/login-timeout`
+- `refactor/api-client`
+
+创建：`git checkout -b feat/<描述> main`
+
+### 合并行为
+
+- 合并分支一律带 `--no-ff`，保留合并节点：`git merge --no-ff -m "merge: <描述> into main" <branch>`
+- 拉取只用快进，不产生合并节点：`git pull --ff-only`
+
+
 ## Project Structure Guide
 
 ### Repo Structure & Important Files
