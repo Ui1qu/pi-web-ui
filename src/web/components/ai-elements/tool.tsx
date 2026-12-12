@@ -147,7 +147,9 @@ export const ToolInput = ({ className, input, ...props }: ToolInputProps) => {
 
   return (
     <div className={cn("space-y-1.5 overflow-hidden", className)} {...props}>
-      <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">{strings().tools.parameters}</h4>
+      <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+        {strings().tools.parameters}
+      </h4>
       <div className="overflow-hidden rounded-md bg-muted/35">
         <CodeBlock code={visibleCode} className={cn(isLong && "rounded-b-none border-b-0")} language="json" />
         {isLong && (

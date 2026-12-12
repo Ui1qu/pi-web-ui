@@ -15,10 +15,7 @@ export function isImagePath(path: string): boolean {
  * URL of a workspace file served by the Pi extension. The path must be absolute and
  * inside the session cwd; `version` busts the browser cache after a refresh.
  */
-export function workspaceFileUrl(
-  path: string,
-  options: { download?: boolean; version?: number } = {},
-): string {
+export function workspaceFileUrl(path: string, options: { download?: boolean; version?: number } = {}): string {
   const params = new URLSearchParams({ path });
   if (options.download) params.set("download", "1");
   if (options.version) params.set("v", String(options.version));

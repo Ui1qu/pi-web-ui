@@ -77,8 +77,7 @@ export class PiClient {
       this.ws = null;
       // A lost response must not leave navigation or Save & Send waiting forever.
       // Never replay a mutation whose result is unknown after reconnecting.
-      for (const pending of this.pendingRequests.values())
-        pending.reject(new Error(strings().errors.connectionLost));
+      for (const pending of this.pendingRequests.values()) pending.reject(new Error(strings().errors.connectionLost));
       this.pendingRequests.clear();
       this.queuedRequests.length = 0;
       this.options.onConnectionChange("disconnected");

@@ -8,9 +8,9 @@ import { CodeBlock, CodeBlockCopyButton } from "@/components/ai-elements/code-bl
 import { ToolInput, ToolOutput } from "@/components/ai-elements/tool";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useStrings } from "../../core/i18n";
 import type { ChatItem } from "../../core/types";
 import { ImagePreviewStrip } from "./image-preview-strip";
-import { useStrings } from "../../core/i18n";
 
 type ToolCall = Extract<ChatItem, { kind: "tool" }>;
 

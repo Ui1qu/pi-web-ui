@@ -137,7 +137,7 @@ export function App() {
 
   useEffect(() => {
     document.title = sessionName || t.app.title;
-  }, [sessionName]);
+  }, [sessionName, t.app.title]);
 
   useEffect(() => {
     localStorage.setItem("pi-web-ui-show-thinking", String(showThinking));
@@ -198,7 +198,7 @@ export function App() {
       setDraftText((current) => (current === text ? "" : current));
       setQuotes((current) => current.filter((quote) => !quotes.some((sent) => sent.id === quote.id)));
     },
-    [sendPrompt, quotes],
+    [sendPrompt, quotes, t.app.waitForOperation],
   );
 
   const openModelPicker = useCallback(async () => {
@@ -225,7 +225,7 @@ export function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t.app.compactionFailed);
     }
-  }, [compactSend, setError]);
+  }, [compactSend, setError, t.app.compactionFailed]);
 
   const exportHtml = useCallback(async () => {
     try {
@@ -234,7 +234,7 @@ export function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t.errors.exportFailed);
     }
-  }, [addSystemMessage, compactSend, setError]);
+  }, [addSystemMessage, compactSend, setError, t.errors.exportFailed, t.app.exported]);
 
   const showSessionStats = useCallback(async () => {
     try {
@@ -258,7 +258,16 @@ export function App() {
     } catch (err) {
       setError(err instanceof Error ? err.message : t.errors.statsFailed);
     }
-  }, [addSystemMessage, compactSend, setError]);
+  }, [
+    addSystemMessage,
+    compactSend,
+    setError,
+    t.app.statsMessages,
+    t.app.statsTitle,
+    t.app.statsContext,
+    t.errors.statsFailed,
+    t.app.statsToolCalls,
+  ]);
 
   // Slash command catalog: built-ins plus extension commands, templates, and skills.
   useEffect(() => {
@@ -318,7 +327,16 @@ export function App() {
         setError(err instanceof Error ? err.message : t.errors.commandFailed);
       }
     },
-    [addSystemMessage, compactSend, openModelPicker, openSettings, setError],
+    [
+      addSystemMessage,
+      compactSend,
+      openModelPicker,
+      openSettings,
+      setError,
+      t.errors.commandFailed,
+      t.app.copied,
+      t.composer.terminalOnly,
+    ],
   );
 
   const resumeSession = useCallback(
@@ -337,7 +355,7 @@ export function App() {
         setError(err instanceof Error ? err.message : t.errors.switchFailed);
       }
     },
-    [addSystemMessage, compactSend, setError],
+    [addSystemMessage, compactSend, setError, t.app.sessionAlreadyOpen, t.errors.switchFailed],
   );
 
   useEffect(() => {
@@ -366,7 +384,7 @@ export function App() {
         setLoadingTreeEntryId(null);
       }
     },
-    [compactSend, sendPrompt, setLoadingTreeEntryId],
+    [compactSend, sendPrompt, setLoadingTreeEntryId, t.app.waitForOperation, t.app.navigationCancelled],
   );
 
   useEffect(() => {
@@ -564,7 +582,9 @@ export function App() {
             )}
             {compaction && compaction.status !== "running" && (
               <div className="mx-auto w-full max-w-3xl px-4 py-2 text-destructive text-sm" role="alert">
-                {compaction.status === "cancelled" ? t.app.compactionCancelled : compaction.message || t.app.compactionFailed}
+                {compaction.status === "cancelled"
+                  ? t.app.compactionCancelled
+                  : compaction.message || t.app.compactionFailed}
               </div>
             )}
 

@@ -8,7 +8,12 @@ export function PromptAttachmentButton({ disabled = false }: { disabled?: boolea
   const attachments = usePromptInputAttachments();
 
   return (
-    <PromptInputButton disabled={disabled} onClick={attachments.openFileDialog} tooltip={useStrings().composer.attachImages} type="button">
+    <PromptInputButton
+      disabled={disabled}
+      onClick={attachments.openFileDialog}
+      tooltip={useStrings().composer.attachImages}
+      type="button"
+    >
       <PaperclipIcon className="size-4" />
     </PromptInputButton>
   );

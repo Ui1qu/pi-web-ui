@@ -16,18 +16,13 @@ import * as http from "node:http";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { WebSocket, WebSocketServer } from "ws";
+import { BUILTIN_BY_NAME, invalidateFileListCache, mergeUiCommands, searchWorkspaceFiles } from "./commands.ts";
 import {
   DIL_VIEW_STATE_ENTRY,
   type DilViewState,
   type DilViewStateEntry,
   parseDilViewState,
 } from "./dil-view-state.ts";
-import {
-  BUILTIN_BY_NAME,
-  invalidateFileListCache,
-  mergeUiCommands,
-  searchWorkspaceFiles,
-} from "./commands.ts";
 import { readFileLines } from "./file-lines";
 import { readGitChanges } from "./git-changes";
 import { createDilPrompt } from "./system-prompt";
@@ -1167,7 +1162,10 @@ export default function (pi: ExtensionAPI) {
                 .find((entry) => entry.type === "message" && (entry as SessionEntry).message?.role === "assistant");
               const text = last ? messageText((last as SessionEntry).message?.content) : "";
               if (!text) throw new Error("No assistant message to copy yet");
-              sendTo(ws, success({ handled: true, action: "copy", text, message: "Copied the last assistant message" }));
+              sendTo(
+                ws,
+                success({ handled: true, action: "copy", text, message: "Copied the last assistant message" }),
+              );
               break;
             }
             case "name": {
@@ -1280,7 +1278,10 @@ export default function (pi: ExtensionAPI) {
             case "clone":
             case "reload":
             case "resume": {
-              sendTo(ws, success({ code: "terminal-only", handled: false, message: `/${name} needs the terminal TUI.` }));
+              sendTo(
+                ws,
+                success({ code: "terminal-only", handled: false, message: `/${name} needs the terminal TUI.` }),
+              );
               break;
             }
             default:
@@ -1380,7 +1381,8 @@ export default function (pi: ExtensionAPI) {
       };
       if (url.searchParams.get("download") === "1") {
         const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
-        headers["Content-Disposition"] = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+        headers["Content-Disposition"] =
+          `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
       }
       res.writeHead(200, headers);
       fs.createReadStream(target).pipe(res);

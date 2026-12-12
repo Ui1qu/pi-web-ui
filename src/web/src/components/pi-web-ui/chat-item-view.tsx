@@ -197,7 +197,9 @@ export function ChatItemView({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44 rounded-lg">
-            <DropdownMenuItem onSelect={() => onQuote({ id: nanoid(), source: t.transcript.assistant, text: item.text })}>
+            <DropdownMenuItem
+              onSelect={() => onQuote({ id: nanoid(), source: t.transcript.assistant, text: item.text })}
+            >
               <QuoteIcon />
               {t.transcript.addToChat}
             </DropdownMenuItem>

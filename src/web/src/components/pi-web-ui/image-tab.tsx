@@ -2,8 +2,8 @@ import { DownloadIcon, LoaderCircleIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { workspaceFileUrl } from "../../core/file-url";
-import { useStrings } from "../../core/i18n";
 import { formatBytes } from "../../core/format";
+import { useStrings } from "../../core/i18n";
 import type { ImagePanelTab } from "../../core/types";
 
 /** Image preview for a workspace file. The file streams from the Pi extension. */

@@ -1,5 +1,5 @@
-import type { FileLinesResult, LensReference } from "./lens-reference";
 import { strings } from "./i18n/language";
+import type { FileLinesResult, LensReference } from "./lens-reference";
 import { usePiWebUiStore } from "./store";
 
 export type LensPanelTab = {

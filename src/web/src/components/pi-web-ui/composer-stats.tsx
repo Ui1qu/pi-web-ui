@@ -80,7 +80,9 @@ export function ComposerStats() {
             {cacheHit !== null && (
               <>
                 <span className="hidden opacity-40 sm:inline">·</span>
-                <span>{t.composer.cacheHit} {cacheHit.toFixed(1)}%</span>
+                <span>
+                  {t.composer.cacheHit} {cacheHit.toFixed(1)}%
+                </span>
               </>
             )}
           </button>

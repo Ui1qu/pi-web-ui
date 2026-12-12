@@ -1,4 +1,12 @@
-import { FileCodeIcon, FolderTreeIcon, GitCompareIcon, ImageIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
+import {
+  FileCodeIcon,
+  FolderTreeIcon,
+  GitCompareIcon,
+  ImageIcon,
+  Loader2Icon,
+  RotateCwIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type CSSProperties,
   lazy,

@@ -137,7 +137,13 @@ export function AppHeader({
         <Button aria-label={t.header.settings} onClick={onOpenSettings} size="icon-sm" type="button" variant="ghost">
           <SettingsIcon className="size-4" />
         </Button>
-        <Button aria-label={t.header.commands} onClick={onOpenCommandPalette} size="icon-sm" type="button" variant="ghost">
+        <Button
+          aria-label={t.header.commands}
+          onClick={onOpenCommandPalette}
+          size="icon-sm"
+          type="button"
+          variant="ghost"
+        >
           <CommandIcon className="size-4" />
         </Button>
         <Button

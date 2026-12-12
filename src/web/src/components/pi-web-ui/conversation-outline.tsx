@@ -1,14 +1,13 @@
 import { ListIcon } from "lucide-react";
 import { useStickToBottomContext } from "use-stick-to-bottom";
 import { Button } from "@/components/ui/button";
-
-import { useStrings } from "../../core/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useStrings } from "../../core/i18n";
 import type { ChatItem } from "../../core/types";
 
 export function ConversationOutline({ items, className }: { items: ChatItem[]; className: string }) {

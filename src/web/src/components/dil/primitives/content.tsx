@@ -17,8 +17,8 @@ import { memo, type ReactNode, useEffect, useId, useMemo, useState } from "react
 import type { BundledLanguage } from "shiki";
 import { CodeBlock, CodeBlockCopyButton, CodeBlockHeader } from "@/components/ai-elements/code-block";
 import { cn } from "@/lib/utils";
-import { strings } from "../../../core/i18n/language";
 import { isHttpsImageUrl } from "../../../core/dil/markdown";
+import { strings } from "../../../core/i18n/language";
 import { mathHtml } from "../math";
 import { layoutSkin, safeLinkUrl } from "../tokens";
 

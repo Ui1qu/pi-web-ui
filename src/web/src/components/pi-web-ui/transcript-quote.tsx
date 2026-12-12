@@ -5,9 +5,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-
-import { strings } from "../../core/i18n/language";
 import { useStrings } from "../../core/i18n";
+import { strings } from "../../core/i18n/language";
 
 export type TranscriptQuote = { id: string; source: string; text: string; comment?: string };
 
@@ -78,7 +77,10 @@ export function TranscriptQuoteAction({
       }
       setSelection({
         text: selected.toString(),
-        source: start === end ? start.dataset.quoteSource || strings().transcript.transcript : strings().transcript.transcript,
+        source:
+          start === end
+            ? start.dataset.quoteSource || strings().transcript.transcript
+            : strings().transcript.transcript,
         left: Math.max(8, Math.min(rect.left, window.innerWidth - 200)),
         top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 48)),
       });

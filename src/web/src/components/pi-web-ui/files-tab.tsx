@@ -102,7 +102,10 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
                 rootLabel={t.files.workspaceRoot}
               />
             ) : (
-              <div className="truncate font-mono text-muted-foreground text-xs" title={tab.root ?? t.files.workspaceRoot}>
+              <div
+                className="truncate font-mono text-muted-foreground text-xs"
+                title={tab.root ?? t.files.workspaceRoot}
+              >
                 {tab.root ?? t.files.workspaceRoot}
               </div>
             )}
@@ -163,12 +166,7 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
             downloadPath={absolutePath}
           />
         ) : tab.view === "icons" ? (
-          <IconGrid
-            tab={tab}
-            dirPath={currentDir}
-            onOpenDirectory={openFilesDirectory}
-            onOpenFile={openFile}
-          />
+          <IconGrid tab={tab} dirPath={currentDir} onOpenDirectory={openFilesDirectory} onOpenFile={openFile} />
         ) : (
           rows.map((row) => {
             if (row.kind === "note") {
@@ -257,8 +255,7 @@ function Breadcrumbs({
   rootLabel: string;
   onNavigate: (path: string) => void;
 }) {
-  const relative =
-    root && current && current.startsWith(root) ? current.slice(root.length).replace(/^\//, "") : "";
+  const relative = root && current?.startsWith(root) ? current.slice(root.length).replace(/^\//, "") : "";
   const segments = relative ? relative.split("/").filter(Boolean) : [];
   const label = root ? (root.split("/").filter(Boolean).at(-1) ?? rootLabel) : rootLabel;
 
@@ -347,12 +344,7 @@ function IconGrid({
             {item.isDirectory ? (
               <FolderIcon aria-hidden="true" className="size-8 text-muted-foreground" />
             ) : isImagePath(item.path) ? (
-              <img
-                alt=""
-                className="size-8 rounded-sm object-cover"
-                loading="lazy"
-                src={workspaceFileUrl(item.path)}
-              />
+              <img alt="" className="size-8 rounded-sm object-cover" loading="lazy" src={workspaceFileUrl(item.path)} />
             ) : (
               <FileIcon aria-hidden="true" className="size-8 text-muted-foreground" />
             )}

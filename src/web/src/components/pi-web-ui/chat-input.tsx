@@ -128,6 +128,7 @@ export function ChatInput({
   const itemsRef = useRef(items);
   itemsRef.current = items;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset the highlight whenever the trigger or query changes
   useEffect(() => {
     setActiveIndex(0);
   }, [trigger?.kind, trigger?.query]);
@@ -282,9 +283,7 @@ export function ChatInput({
               items={items}
               onHover={setActiveIndex}
               onSelect={selectItem}
-              title={
-                trigger.kind === "command" ? t.composer.slashCommands : t.composer.fileList(files.length)
-              }
+              title={trigger.kind === "command" ? t.composer.slashCommands : t.composer.fileList(files.length)}
             />
           )}
           <PromptInput

@@ -67,7 +67,8 @@ export function ProcessGroup({
 
   const toolDetail = runningTool && formatToolSummary(runningTool);
   const toolAction =
-    runningTool && (t.tools.verbs[runningTool.name as keyof typeof t.tools.verbs] ??
+    runningTool &&
+    (t.tools.verbs[runningTool.name as keyof typeof t.tools.verbs] ??
       t.tools.runningNamed(formatToolInvocationTitle(runningTool.name)));
   const title = active
     ? runningTool

@@ -94,12 +94,14 @@ export default function GitDiffTab({
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3">
         <div className="flex min-w-0 items-center gap-2 text-muted-foreground text-xs">
           <FilesIcon aria-hidden="true" className="size-4 shrink-0" />
-          <span className="truncate">
-            {t.gitDiff.changedFiles(files.length)}
-          </span>
+          <span className="truncate">{t.gitDiff.changedFiles(files.length)}</span>
         </div>
         <div className="flex items-center gap-2">
-          <div aria-label={t.gitDiff.layout} className="flex items-center gap-0.5 rounded-md bg-muted/60 p-0.5" role="group">
+          <div
+            aria-label={t.gitDiff.layout}
+            className="flex items-center gap-0.5 rounded-md bg-muted/60 p-0.5"
+            role="group"
+          >
             {(
               [
                 { mode: "unified", label: t.gitDiff.unified, Icon: ListIcon },
@@ -364,7 +366,7 @@ function ReviewFileDiff({
     } catch {
       return { file: undefined, error: t.gitDiff.patchUnreadable };
     }
-  }, [path, state.result]);
+  }, [path, state.result, t.gitDiff.patchUnreadable, t.gitDiff.patchMissingFile]);
   const error = state.error || parsed.error;
   if (error) {
     return (
@@ -386,11 +388,7 @@ function ReviewFileDiff({
   if (!state.result) return <LoadingPanel label={t.gitDiff.loadingDiff} />;
   if (state.result.omitted) return <PanelMessage title={path} body={state.result.omitted} />;
   if (!parsed.file) {
-    return (
-      <p className="border-b px-3 py-2 text-muted-foreground text-xs">
-        {t.gitDiff.staleList}
-      </p>
-    );
+    return <p className="border-b px-3 py-2 text-muted-foreground text-xs">{t.gitDiff.staleList}</p>;
   }
   return <ReviewFile file={parsed.file} layout={layout} wrapLines={wrapLines} theme={theme} onQuote={onQuote} />;
 }

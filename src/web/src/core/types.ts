@@ -340,11 +340,7 @@ export type ImagePanelTab = {
   updatedAt: number;
 };
 
-export type RightPanelTab =
-  | GitDiffPanelTab
-  | FilesPanelTab
-  | ImagePanelTab
-  | import("./lens-client").LensPanelTab;
+export type RightPanelTab = GitDiffPanelTab | FilesPanelTab | ImagePanelTab | import("./lens-client").LensPanelTab;
 
 export type ExtensionDialog = {
   id: string;

@@ -1,4 +1,4 @@
-import { type LanguagePreference, type Strings, dictionaryFor, resolveLanguage } from "./dictionary.ts";
+import { dictionaryFor, type LanguagePreference, resolveLanguage, type Strings } from "./dictionary.ts";
 
 const STORAGE_KEY = "pi-web-ui-language";
 
