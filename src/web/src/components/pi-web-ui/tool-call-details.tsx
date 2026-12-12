@@ -8,6 +8,7 @@ import { CodeBlock, CodeBlockCopyButton } from "@/components/ai-elements/code-bl
 import { ToolInput, ToolOutput } from "@/components/ai-elements/tool";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useStrings } from "../../core/i18n";
 import type { ChatItem } from "../../core/types";
 import { ImagePreviewStrip } from "./image-preview-strip";
 
@@ -47,6 +48,7 @@ const TERMINAL_THEMES = (["light", "dark"] as const).map((name, index) =>
 const COPY_BUTTON_CLASS = "size-7 shrink-0 text-current hover:bg-current/10 hover:text-current";
 
 function BashDetails({ tool, theme }: { tool: ToolCall; theme: "light" | "dark" }) {
+  const t = useStrings();
   const { command, timeout } = (tool.input ?? {}) as { command?: unknown; timeout?: unknown };
   const { truncation } = (tool.outputDetails ?? {}) as { truncation?: { truncated?: boolean } };
   const running = tool.state === "input-streaming" || tool.state === "input-available";
@@ -100,10 +102,10 @@ function BashDetails({ tool, theme }: { tool: ToolCall; theme: "light" | "dark" 
 
   const hasOutput = Boolean(output);
   const duration = tool.durationMs !== undefined ? `${(tool.durationMs / 1000).toFixed(1)}s` : undefined;
-  const status = failed ? "Failed" : running ? "Running" : "Completed";
+  const status = failed ? t.tools.failed : running ? t.tools.running : t.tools.completed;
   return (
     <section
-      aria-label="Bash command"
+      aria-label={t.tools.bashCommand}
       className="min-w-0 overflow-hidden rounded-md border bg-card text-card-foreground"
     >
       <div className="flex min-w-0 items-start gap-2 border-b bg-muted/40 px-2.5 py-2">
@@ -113,10 +115,10 @@ function BashDetails({ tool, theme }: { tool: ToolCall; theme: "light" | "dark" 
         </pre>
         {typeof command === "string" && (
           <CodeBlockCopyButton
-            aria-label="Copy command"
+            aria-label={t.tools.copyCommand}
             className={COPY_BUTTON_CLASS}
             text={command}
-            title="Copy command"
+            title={t.tools.copyCommand}
           />
         )}
       </div>
@@ -131,13 +133,13 @@ function BashDetails({ tool, theme }: { tool: ToolCall; theme: "light" | "dark" 
         </span>
         {duration && <span className="text-muted-foreground">{duration}</span>}
         {typeof timeout === "number" && <span className="text-muted-foreground">Timeout {timeout}s</span>}
-        {truncation?.truncated && <span className="text-amber-800 dark:text-amber-300">Output truncated</span>}
+        {truncation?.truncated && <span className="text-amber-800 dark:text-amber-300">{t.tools.outputTruncated}</span>}
         {hasOutput && (
           <CodeBlockCopyButton
-            aria-label="Copy output"
+            aria-label={t.tools.copyOutput}
             className={cn(COPY_BUTTON_CLASS, "ml-auto")}
             text={lines.map(({ spans }) => spans.map(({ content }) => content).join("")).join("\n")}
-            title="Copy output"
+            title={t.tools.copyOutput}
           />
         )}
       </div>
@@ -167,7 +169,7 @@ function BashDetails({ tool, theme }: { tool: ToolCall; theme: "light" | "dark" 
           </pre>
         </div>
       ) : (
-        !running && <p className="border-t px-3 py-2 text-muted-foreground text-xs">No output</p>
+        !running && <p className="border-t px-3 py-2 text-muted-foreground text-xs">{t.tools.noOutput}</p>
       )}
     </section>
   );
@@ -184,6 +186,7 @@ function FilePreview({
   startLine: number;
   source: string;
 }) {
+  const t = useStrings();
   const [expanded, setExpanded] = useState(false);
   const lines = useMemo(() => content.replace(/\r\n/g, "\n").split("\n"), [content]);
   const lineCount = lines.length - Number(lines.length > 1 && lines.at(-1) === "");
@@ -198,10 +201,10 @@ function FilePreview({
           {path}
         </span>
         <CodeBlockCopyButton
-          aria-label="Copy file content"
+          aria-label={t.tools.copyFileContent}
           className={COPY_BUTTON_CLASS}
           text={content}
-          title="Copy file content"
+          title={t.tools.copyFileContent}
         />
       </div>
       {content ? (
@@ -215,12 +218,12 @@ function FilePreview({
           viewportClassName="max-h-72"
         />
       ) : (
-        <p className="px-3 py-2 text-muted-foreground text-xs">Empty file</p>
+        <p className="px-3 py-2 text-muted-foreground text-xs">{t.tools.emptyFile}</p>
       )}
       {hasMore && (
         <div className="border-t bg-muted/25 px-2 py-1">
           <Button aria-expanded={expanded} onClick={() => setExpanded(!expanded)} size="xs" variant="ghost">
-            {expanded ? "Show less" : `Show ${lineCount - FILE_PREVIEW_LINES} more lines`}
+            {expanded ? t.tools.showLess : t.tools.showMoreLines(lineCount - FILE_PREVIEW_LINES)}
           </Button>
         </div>
       )}
@@ -229,6 +232,7 @@ function FilePreview({
 }
 
 function EditDetails({ tool, theme }: { tool: ToolCall; theme: "light" | "dark" }) {
+  const t = useStrings();
   const { diff, patch } = (tool.outputDetails ?? {}) as { diff?: unknown; patch?: unknown };
   const files = useMemo(() => {
     if (typeof patch !== "string" || tool.state !== "output-available") return [];
@@ -264,10 +268,10 @@ function EditDetails({ tool, theme }: { tool: ToolCall; theme: "light" | "dark" 
           {files[0].name}
         </span>
         <CodeBlockCopyButton
-          aria-label="Copy patch"
+          aria-label={t.tools.copyPatch}
           className={COPY_BUTTON_CLASS}
           text={patch as string}
-          title="Copy patch"
+          title={t.tools.copyPatch}
         />
       </div>
       <div className="max-h-80 overflow-auto">

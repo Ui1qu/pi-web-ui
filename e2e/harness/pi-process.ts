@@ -146,7 +146,7 @@ export async function startPiWebUi(fixtureName: string, options: PiWebUiHarnessO
     setSessionName,
     enableEditing,
     waitForSessionText,
-    pageUrl: `http://127.0.0.1:${port}`,
+    pageUrl: `http://127.0.0.1:${port}?lang=en`,
     port,
     workspaceDir,
     async stop() {

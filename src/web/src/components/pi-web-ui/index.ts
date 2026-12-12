@@ -13,5 +13,6 @@ export {
   PromptAttachmentPreview,
 } from "./prompt-attachments";
 export { RightPanel } from "./right-panel";
+export { SessionPicker } from "./session-picker";
 export { SettingsPanel } from "./settings-panel";
 export { UserMessageView } from "./user-message-view";

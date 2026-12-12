@@ -7,9 +7,11 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useStrings } from "../../core/i18n";
 import type { ChatItem } from "../../core/types";
 
 export function ConversationOutline({ items, className }: { items: ChatItem[]; className: string }) {
+  const t = useStrings();
   const { stopScroll } = useStickToBottomContext();
   const messages = items.filter((item) => item.kind === "message").filter((item) => item.role === "user");
 
@@ -18,7 +20,7 @@ export function ConversationOutline({ items, className }: { items: ChatItem[]; c
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button aria-label="Conversation outline" className={className} size="icon" variant="outline">
+        <Button aria-label={t.transcript.conversationOutline} className={className} size="icon" variant="outline">
           <ListIcon />
         </Button>
       </DropdownMenuTrigger>

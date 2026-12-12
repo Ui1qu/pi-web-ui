@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Message, MessageAction, MessageActions, MessageContent } from "@/components/ai-elements/message";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useStrings } from "../../core/i18n";
 import type { ChatItem } from "../../core/types";
 import { ImagePreviewStrip } from "./image-preview-strip";
 import { UserMessageContent } from "./user-message-content";
@@ -18,6 +19,7 @@ export function UserMessageView({
   editDisabled: boolean;
   onCopy: (text: string) => Promise<void> | void;
 }) {
+  const t = useStrings();
   const [copied, setCopied] = useState(false);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(item.text);
@@ -49,7 +51,7 @@ export function UserMessageView({
       await onEdit?.(item.entryId as string, text.trim());
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Edit failed");
+      setError(err instanceof Error ? err.message : t.transcript.editFailed);
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -62,7 +64,7 @@ export function UserMessageView({
         {editing ? (
           <div className="w-full space-y-2 sm:min-w-80">
             <Textarea
-              aria-label="Edit message"
+              aria-label={t.transcript.editMessage}
               ref={editor}
               value={text}
               disabled={saving}
@@ -87,10 +89,10 @@ export function UserMessageView({
             )}
             <div className="flex justify-end gap-2">
               <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setEditing(false)}>
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button type="button" size="sm" disabled={!canEdit || saving || !text.trim()} onClick={() => void save()}>
-                {saving ? "Saving..." : "Save & Send"}
+                {saving ? t.transcript.saving : t.transcript.saveAndSend}
               </Button>
             </div>
           </div>
@@ -104,8 +106,8 @@ export function UserMessageView({
         <MessageActions className="self-end opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
           {item.text.trim() && !item.streaming && (
             <MessageAction
-              label="Copy message"
-              tooltip="Copy"
+              label={t.transcript.copyMessage}
+              tooltip={t.common.copy}
               onClick={async () => {
                 await onCopy(item.text);
                 setCopied(true);
@@ -117,13 +119,13 @@ export function UserMessageView({
           )}
           <MessageAction
             disabled={!canEdit}
-            label="Edit message"
+            label={t.transcript.editMessage}
             tooltip={
               !onEdit
-                ? "Run /webui in terminal to enable editing"
+                ? t.transcript.editNeedsWebUi
                 : editDisabled
-                  ? "Wait for the current operation to finish"
-                  : "Edit message"
+                  ? t.transcript.editNeedsIdle
+                  : t.transcript.editMessage
             }
             onClick={() => {
               setText(item.text);

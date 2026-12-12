@@ -5,6 +5,7 @@ import {
   parseDilViewState,
 } from "../../../../extensions/dil-view-state.ts";
 import { MAX_IMAGE_DIM, VALID_IMAGE_MIME_TYPES } from "./constants";
+import { strings } from "./i18n/language";
 import type { ChatItem, PiMessage, PromptImage, SessionEntry, SessionTreeNode, Usage, UsageTotals } from "./types";
 
 export function syncToItems(
@@ -277,7 +278,7 @@ function processImageFile(file: File): Promise<PromptImage> {
   return new Promise((resolve, reject) => {
     const mimeType = VALID_IMAGE_MIME_TYPES.includes(file.type) ? file.type : "image/png";
     const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onerror = () => reject(new Error(strings().errors.imageReadFailed));
     reader.onload = () => {
       const img = new Image();
       img.onload = () => {
@@ -292,7 +293,7 @@ function processImageFile(file: File): Promise<PromptImage> {
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-          reject(new Error("Failed to create canvas"));
+          reject(new Error(strings().errors.imageCanvasFailed));
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
@@ -300,12 +301,12 @@ function processImageFile(file: File): Promise<PromptImage> {
         const dataUrl = canvas.toDataURL(outputMime, outputMime === "image/jpeg" ? 0.85 : undefined);
         const base64 = dataUrl.split(",")[1];
         if (!base64) {
-          reject(new Error("Failed to encode image"));
+          reject(new Error(strings().errors.imageEncodeFailed));
           return;
         }
         resolve({ data: base64, mimeType: outputMime });
       };
-      img.onerror = () => reject(new Error("Failed to decode image"));
+      img.onerror = () => reject(new Error(strings().errors.imageDecodeFailed));
       img.src = String(reader.result);
     };
     reader.readAsDataURL(file);

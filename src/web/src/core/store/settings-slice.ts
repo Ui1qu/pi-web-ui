@@ -1,4 +1,5 @@
 import { shortModelName } from "../format";
+import { readStoredLanguage, setLanguagePreference, strings } from "../i18n/language";
 import type { AuthStateResult, SettingsSlice, SettingsStateResult, StoreSlice } from "./types";
 
 const initialThemeMode = () =>
@@ -18,6 +19,7 @@ export const createSettingsSlice: StoreSlice<SettingsSlice> = (set, get) => ({
   lightPalette:
     localStorage.getItem("pi-web-ui-light-palette") === "solarized-light" ? "solarized-light" : "warm-paper",
   showThinking: initialShowThinking(),
+  language: readStoredLanguage(),
 
   refreshSettingsState: async () => {
     try {
@@ -75,6 +77,11 @@ export const createSettingsSlice: StoreSlice<SettingsSlice> = (set, get) => ({
   },
   setShowThinking: (showThinking) => set({ showThinking }),
 
+  setLanguage: (language) => {
+    setLanguagePreference(language);
+    set({ language });
+  },
+
   cycleThinking: async () => {
     try {
       const result = (await get().send("cycle_thinking_level")) as
@@ -82,7 +89,7 @@ export const createSettingsSlice: StoreSlice<SettingsSlice> = (set, get) => ({
         | undefined;
       set({ thinkingLevel: result?.level || result?.thinkingLevel || "off" });
     } catch (error) {
-      get().setError(error instanceof Error ? error.message : "Failed to change thinking level");
+      get().setError(error instanceof Error ? error.message : strings().errors.thinkingFailed);
     }
   },
 
@@ -96,7 +103,7 @@ export const createSettingsSlice: StoreSlice<SettingsSlice> = (set, get) => ({
       });
       void get().requestConversationSync({ debounce: true });
     } catch (error) {
-      get().setError(error instanceof Error ? error.message : "Failed to switch model");
+      get().setError(error instanceof Error ? error.message : strings().errors.modelFailed);
     }
   },
 
@@ -112,7 +119,7 @@ export const createSettingsSlice: StoreSlice<SettingsSlice> = (set, get) => ({
         | undefined;
       set({ authEnabled: Boolean(result?.enabled) });
     } catch (error) {
-      get().setError(error instanceof Error ? error.message : "Failed to update auth");
+      get().setError(error instanceof Error ? error.message : strings().errors.authFailed);
     }
   },
 
@@ -123,7 +130,7 @@ export const createSettingsSlice: StoreSlice<SettingsSlice> = (set, get) => ({
       await get().send("set_session_name", { name: trimmed });
       set({ sessionName: trimmed });
     } catch (error) {
-      get().setError(error instanceof Error ? error.message : "Rename failed");
+      get().setError(error instanceof Error ? error.message : strings().errors.renameFailed);
     }
   },
 });

@@ -1,4 +1,12 @@
-import { FileCodeIcon, GitCompareIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
+import {
+  FileCodeIcon,
+  FolderTreeIcon,
+  GitCompareIcon,
+  ImageIcon,
+  Loader2Icon,
+  RotateCwIcon,
+  XIcon,
+} from "lucide-react";
 import {
   type CSSProperties,
   lazy,
@@ -11,12 +19,15 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useStrings } from "../../core/i18n";
 import { openLensFile } from "../../core/lens-client";
 
 import type { RightPanelTab } from "../../core/types";
 import type { TranscriptQuote } from "./transcript-quote";
 
+const FilesTab = lazy(() => import("./files-tab"));
 const GitDiffTab = lazy(() => import("./git-diff-tab"));
+const ImageTab = lazy(() => import("./image-tab"));
 const LensFileTab = lazy(() => import("./lens-file-tab"));
 
 const DEFAULT_WIDTH = 460;
@@ -44,6 +55,7 @@ export function RightPanel({
   tabs: RightPanelTab[];
   visible: boolean;
 }) {
+  const t = useStrings();
   const [panelWidth, setPanelWidth] = useState(() => getInitialWidth());
   const [isResizing, setIsResizing] = useState(false);
   const activeTab = tabs.find((tab) => tab.id === activeTabId) || tabs[0] || null;
@@ -103,11 +115,11 @@ export function RightPanel({
       style={{ "--right-panel-width": `${panelWidth}px` } as CSSProperties}
     >
       <button
-        aria-label="Resize right panel"
+        aria-label={t.rightPanel.resize}
         className="group absolute inset-y-0 left-0 z-20 hidden w-4 -translate-x-2 cursor-col-resize touch-none appearance-none border-0 bg-transparent p-0 xl:block"
         onDoubleClick={() => updateWidth(DEFAULT_WIDTH)}
         onPointerDown={startResize}
-        title="Drag to resize"
+        title={t.rightPanel.dragToResize}
         type="button"
       >
         <div className="mx-auto h-full w-px bg-border" />
@@ -137,15 +149,21 @@ export function RightPanel({
                 >
                   {tab.kind === "lens" ? (
                     <FileCodeIcon className="size-3.5 shrink-0" />
+                  ) : tab.kind === "files" ? (
+                    <FolderTreeIcon className="size-3.5 shrink-0" />
+                  ) : tab.kind === "image" ? (
+                    <ImageIcon className="size-3.5 shrink-0" />
                   ) : (
                     <GitCompareIcon className="size-3.5 shrink-0" />
                   )}
-                  <span className="truncate">{tab.title}</span>
+                  <span className="truncate">
+                    {tab.kind === "git-diff" ? t.gitDiff.title : tab.kind === "files" ? t.files.title : tab.title}
+                  </span>
                 </button>
                 <button
                   className="mr-1 shrink-0 rounded p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
                   onClick={() => onCloseTab(tab.id)}
-                  title="Close tab"
+                  title={t.rightPanel.closeTab}
                   type="button"
                 >
                   <XIcon className="size-3" />
@@ -162,7 +180,7 @@ export function RightPanel({
               else onRefreshTab(activeTab);
             }}
             size="icon-sm"
-            title="Refresh tab"
+            title={t.common.refresh}
             type="button"
             variant="ghost"
           >
@@ -177,12 +195,22 @@ export function RightPanel({
             fallback={
               <div role="status" className="flex items-center gap-2 p-4 text-muted-foreground text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
-                {activeTab.kind === "lens" ? "Loading file" : "Loading changes"}
+                {activeTab.kind === "lens"
+                  ? t.rightPanel.loadingFile
+                  : activeTab.kind === "files"
+                    ? t.rightPanel.loadingFiles
+                    : activeTab.kind === "image"
+                      ? t.rightPanel.loadingImage
+                      : t.rightPanel.loadingChanges}
               </div>
             }
           >
             {activeTab.kind === "lens" ? (
               <LensFileTab key={activeTab.id} tab={activeTab} />
+            ) : activeTab.kind === "files" ? (
+              <FilesTab tab={activeTab} />
+            ) : activeTab.kind === "image" ? (
+              <ImageTab tab={activeTab} />
             ) : (
               <GitDiffTab tab={activeTab} theme={theme} onQuote={onQuote} onRetry={() => onRefreshTab(activeTab)} />
             )}

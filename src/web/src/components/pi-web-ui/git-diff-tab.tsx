@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { copyText } from "../../core/format";
+import { useStrings } from "../../core/i18n";
 import { usePiWebUiStore } from "../../core/store";
 import type { GitChangedFile, GitDiffPanelTab, GitDiffResult } from "../../core/types";
 import type { TranscriptQuote } from "./transcript-quote";
@@ -38,6 +39,7 @@ export default function GitDiffTab({
   onQuote: (quote: TranscriptQuote) => void;
   onRetry: () => void;
 }) {
+  const t = useStrings();
   const [expandedFiles, setExpandedFiles] = useState<Set<string> | null>(null);
   const [layout, setLayout] = useState<"unified" | "split">("unified");
   const [wrapLines, setWrapLines] = useState(true);
@@ -72,36 +74,38 @@ export default function GitDiffTab({
   }, [files]);
   const expanded = expandedFiles ?? new Set(files.length === 1 ? [files[0].id] : []);
 
-  if (tab.loading) return <LoadingPanel label="Loading changes" />;
+  if (tab.loading) return <LoadingPanel label={t.gitDiff.loadingChanges} />;
   const error = tab.error;
   if (error) {
     return (
       <div className="space-y-3 p-3">
-        <PanelMessage tone="error" title="Unable to load changes" body={error} />
+        <PanelMessage tone="error" title={t.gitDiff.unableToLoadChanges} body={error} />
         <Button onClick={onRetry} size="sm" variant="outline">
-          Try again
+          {t.common.retry}
         </Button>
       </div>
     );
   }
-  if (!tab.isRepo) return <PanelMessage title="No git repository" body="Open a git workspace to view changes." />;
-  if (!files.length) return <PanelMessage title="No changes" body="The working tree has no changes to review." />;
+  if (!tab.isRepo) return <PanelMessage title={t.gitDiff.noRepo} body={t.gitDiff.noRepoBody} />;
+  if (!files.length) return <PanelMessage title={t.gitDiff.noChanges} body={t.gitDiff.noChangesBody} />;
 
   return (
     <section className="@container flex h-full min-w-0 flex-col">
       <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b px-3">
         <div className="flex min-w-0 items-center gap-2 text-muted-foreground text-xs">
           <FilesIcon aria-hidden="true" className="size-4 shrink-0" />
-          <span className="truncate">
-            {files.length} {files.length === 1 ? "changed file" : "changed files"}
-          </span>
+          <span className="truncate">{t.gitDiff.changedFiles(files.length)}</span>
         </div>
         <div className="flex items-center gap-2">
-          <div aria-label="Diff layout" className="flex items-center gap-0.5 rounded-md bg-muted/60 p-0.5" role="group">
+          <div
+            aria-label={t.gitDiff.layout}
+            className="flex items-center gap-0.5 rounded-md bg-muted/60 p-0.5"
+            role="group"
+          >
             {(
               [
-                { mode: "unified", label: "Unified", Icon: ListIcon },
-                { mode: "split", label: "Split", Icon: Columns2Icon },
+                { mode: "unified", label: t.gitDiff.unified, Icon: ListIcon },
+                { mode: "split", label: t.gitDiff.split, Icon: Columns2Icon },
               ] as const
             ).map(({ mode, label, Icon }) => (
               <button
@@ -121,41 +125,41 @@ export default function GitDiffTab({
             ))}
           </div>
           <Button
-            aria-label="Wrap lines"
+            aria-label={t.gitDiff.wrapLines}
             aria-pressed={wrapLines}
             onClick={() => setWrapLines((current) => !current)}
             size="icon-sm"
-            title={wrapLines ? "Disable line wrapping" : "Enable line wrapping"}
+            title={wrapLines ? t.gitDiff.disableWrap : t.gitDiff.enableWrap}
             type="button"
             variant={wrapLines ? "secondary" : "ghost"}
           >
             <WrapTextIcon className="size-4" />
           </Button>
           <Button
-            aria-label="Collapse all files"
+            aria-label={t.gitDiff.collapseAll}
             disabled={!expanded.size}
             onClick={() => setExpandedFiles(new Set())}
             size="icon-sm"
-            title="Collapse all files"
+            title={t.gitDiff.collapseAll}
             type="button"
             variant="ghost"
           >
             <ChevronsDownUpIcon className="size-4" />
           </Button>
           <Button
-            aria-label="Copy diff"
+            aria-label={t.gitDiff.copyDiff}
             onClick={async () => {
               setCopyError("");
               try {
                 const result = (await send("get_git_diff")) as GitDiffResult;
                 await copyText(result.diff);
               } catch (error) {
-                setCopyError(error instanceof Error ? error.message : "Unable to copy the Git diff.");
+                setCopyError(error instanceof Error ? error.message : t.gitDiff.copyFailed);
               }
             }}
             size="icon-sm"
             type="button"
-            title="Copy diff"
+            title={t.gitDiff.copyDiff}
             variant="ghost"
           >
             <CopyIcon className="size-4" />
@@ -208,6 +212,7 @@ function ChangedFiles({
   onToggle: (id: string) => void;
   depth?: number;
 }) {
+  const t = useStrings();
   const childFiles: ReviewEntry[] = [];
   const groups: ReviewDirectory[] = [];
   for (const child of directory.children.values()) {
@@ -222,16 +227,22 @@ function ChangedFiles({
   }
 
   return (
-    <ul aria-label={depth > 0 ? undefined : "Changed files"}>
+    <ul aria-label={depth > 0 ? undefined : t.gitDiff.changedFilesLabel}>
       {[...directory.files, ...childFiles].map((file) => {
         const open = expanded.has(file.id);
         const nameIndex = file.path.lastIndexOf("/") + 1;
         const name = file.path.slice(nameIndex);
         const folder = file.path.slice(0, nameIndex).slice(directory.path.length);
         const status =
-          { A: "Added", D: "Deleted", R: "Renamed", M: "Modified", T: "Type changed", U: "Unmerged", C: "Copied" }[
-            file.status
-          ] ?? "Changed";
+          {
+            A: t.gitDiff.statusAdded,
+            D: t.gitDiff.statusDeleted,
+            R: t.gitDiff.statusRenamed,
+            M: t.gitDiff.statusModified,
+            T: t.gitDiff.statusTypeChanged,
+            U: t.gitDiff.statusUnmerged,
+            C: t.gitDiff.statusCopied,
+          }[file.status] ?? t.gitDiff.statusChanged;
         return (
           <li className="min-w-0" key={file.id}>
             <button
@@ -252,7 +263,7 @@ function ChangedFiles({
               <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-[13px]">
                 <span className="max-w-full shrink-0 truncate font-medium">{name}</span>
                 {folder && <span className="min-w-0 truncate text-muted-foreground">{folder}</span>}
-                {file.id !== file.path && <span className="text-muted-foreground">(untracked)</span>}
+                {file.id !== file.path && <span className="text-muted-foreground">{t.gitDiff.untracked}</span>}
               </span>
               <span className="flex shrink-0 gap-1.5 font-mono text-xs tabular-nums">
                 {file.additions > 0 && (
@@ -323,6 +334,7 @@ function ReviewFileDiff({
   theme: "light" | "dark";
   onQuote: (quote: TranscriptQuote) => void;
 }) {
+  const t = useStrings();
   const send = usePiWebUiStore((state) => state.send);
   const [retry, setRetry] = useState(0);
   const [state, setState] = useState<{ result?: GitDiffResult; error?: string }>({});
@@ -338,7 +350,7 @@ function ReviewFileDiff({
         if (active) setState({ result: result as GitDiffResult });
       },
       (error: unknown) => {
-        if (active) setState({ error: error instanceof Error ? error.message : "The file could not be loaded." });
+        if (active) setState({ error: error instanceof Error ? error.message : t.gitDiff.fileLoadFailed });
       },
     );
     return () => {
@@ -350,16 +362,16 @@ function ReviewFileDiff({
     try {
       const files = parsePatchFiles(state.result?.diff || "", { throwOnError: true }).flatMap((patch) => patch.files);
       const patch = files.find((entry) => entry.name === path);
-      return { file: patch, error: state.result?.diff && !patch ? "The patch did not contain this file." : null };
+      return { file: patch, error: state.result?.diff && !patch ? t.gitDiff.patchMissingFile : null };
     } catch {
-      return { file: undefined, error: "The Git patch could not be read." };
+      return { file: undefined, error: t.gitDiff.patchUnreadable };
     }
-  }, [path, state.result]);
+  }, [path, state.result, t.gitDiff.patchUnreadable, t.gitDiff.patchMissingFile]);
   const error = state.error || parsed.error;
   if (error) {
     return (
       <div className="space-y-3 p-3">
-        <PanelMessage tone="error" title="Unable to load file" body={error} />
+        <PanelMessage tone="error" title={t.gitDiff.unableToLoadFile} body={error} />
         <Button
           onClick={() => {
             setState({});
@@ -368,19 +380,15 @@ function ReviewFileDiff({
           size="sm"
           variant="outline"
         >
-          Try again
+          {t.common.retry}
         </Button>
       </div>
     );
   }
-  if (!state.result) return <LoadingPanel label="Loading diff" />;
+  if (!state.result) return <LoadingPanel label={t.gitDiff.loadingDiff} />;
   if (state.result.omitted) return <PanelMessage title={path} body={state.result.omitted} />;
   if (!parsed.file) {
-    return (
-      <p className="border-b px-3 py-2 text-muted-foreground text-xs">
-        The changes list is out of date. Use Refresh tab in the toolbar.
-      </p>
-    );
+    return <p className="border-b px-3 py-2 text-muted-foreground text-xs">{t.gitDiff.staleList}</p>;
   }
   return <ReviewFile file={parsed.file} layout={layout} wrapLines={wrapLines} theme={theme} onQuote={onQuote} />;
 }
@@ -398,6 +406,7 @@ function ReviewFile({
   theme: "light" | "dark";
   onQuote: (quote: TranscriptQuote) => void;
 }) {
+  const t = useStrings();
   const [selection, setSelection] = useState<SelectedLineRange | null>(null);
   const [comment, setComment] = useState("");
   const commentId = useId();
@@ -408,7 +417,7 @@ function ReviewFile({
     return (
       <PanelMessage
         title={file.name}
-        body={file.prevName ? `Renamed from ${file.prevName}` : "No text changes to display."}
+        body={file.prevName ? t.gitDiff.renamedFrom(file.prevName) : t.gitDiff.noTextChanges}
       />
     );
   }
@@ -439,13 +448,13 @@ function ReviewFile({
       lineAnnotations={selection ? [{ side, lineNumber }] : []}
       renderGutterUtility={(getHoveredLine) => (
         <button
-          aria-label="Comment"
+          aria-label={t.gitDiff.comment}
           className="pointer-events-auto flex size-4 items-center justify-center rounded bg-primary text-primary-foreground shadow-sm"
           onClick={() => {
             const line = getHoveredLine();
             if (line) setSelection({ side: line.side, start: line.lineNumber, end: line.lineNumber });
           }}
-          title="Comment"
+          title={t.gitDiff.comment}
           type="button"
         >
           <MessageSquarePlusIcon className="size-3" />
@@ -457,7 +466,7 @@ function ReviewFile({
         const end = Math.max(selection.start, selection.end);
         const range = start === end ? String(start) : `${start}–${end}`;
         const old = side === "deletions";
-        const source = `${old ? file.prevName || file.name : file.name} (${old ? "old" : "new"} ${start === end ? "line" : "lines"} ${range})`;
+        const source = `${old ? file.prevName || file.name : file.name} (${old ? t.gitDiff.sideOld : t.gitDiff.sideNew} ${range})`;
         return (
           <form
             className="space-y-2 border-y bg-card p-3 font-sans text-foreground"
@@ -491,7 +500,7 @@ function ReviewFile({
             }}
           >
             <label className="block text-xs" htmlFor={commentId}>
-              Comment on {old ? "old" : "new"} {start === end ? "line" : "lines"} {range}
+              {t.gitDiff.commentOnRange(old ? t.gitDiff.sideOld : t.gitDiff.sideNew, start, end)}
               <Textarea
                 className="mt-1 min-h-16 resize-y bg-background text-sm"
                 id={commentId}
@@ -509,10 +518,10 @@ function ReviewFile({
                 type="button"
                 variant="ghost"
               >
-                Cancel
+                {t.common.cancel}
               </Button>
               <Button disabled={!comment.trim()} size="sm" type="submit">
-                Add to Chat
+                {t.transcript.addToChat}
               </Button>
             </div>
           </form>

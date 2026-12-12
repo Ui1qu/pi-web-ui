@@ -1,3 +1,4 @@
+import { strings } from "../i18n/language";
 import type { RpcEvent, StateSyncPayload, WsEvent } from "../types";
 import type { PiWebUiStore } from "./types";
 
@@ -70,7 +71,7 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
       }
       break;
     case "extension_error":
-      store.addSystemMessage(`Extension error: ${event.error || "Unknown error"}`, "error");
+      store.addSystemMessage(strings().errors.extensionError(event.error || strings().errors.unknownError), "error");
       break;
     case "session_name":
     case "session_info_changed":

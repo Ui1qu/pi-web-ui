@@ -2,20 +2,12 @@ import { ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { reasoningPreview } from "@/components/ai-elements/reasoning";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { useStrings } from "../../core/i18n";
 import { usePiWebUiStore } from "../../core/store";
 import { formatToolInvocationTitle, formatToolSummary } from "../../core/tool-summary";
 import type { ChatItem } from "../../core/types";
 
 const MINIMUM_TITLE_MS = 150;
-
-const TOOL_ACTIONS = new Map([
-  ["read", "Reading"],
-  ["bash", "Running"],
-  ["grep", "Searching"],
-  ["find", "Searching"],
-  ["write", "Writing"],
-  ["edit", "Editing"],
-]);
 
 type TranscriptSection = { kind: "process"; rows: ChatItem[] } | { kind: "standalone"; item: ChatItem };
 
@@ -55,6 +47,7 @@ export function ProcessGroup({
   children: ReactNode;
   toolExpansion: { open: boolean } | null;
 }) {
+  const t = useStrings();
   const [selection, setSelection] = useState({ command: toolExpansion, open: false });
   const tools = rows.filter((row) => row.kind === "tool");
   const failed = tools.filter((tool) => tool.state === "output-error").length;
@@ -74,16 +67,18 @@ export function ProcessGroup({
 
   const toolDetail = runningTool && formatToolSummary(runningTool);
   const toolAction =
-    runningTool && (TOOL_ACTIONS.get(runningTool.name) ?? `Running ${formatToolInvocationTitle(runningTool.name)}`);
+    runningTool &&
+    (t.tools.verbs[runningTool.name as keyof typeof t.tools.verbs] ??
+      t.tools.runningNamed(formatToolInvocationTitle(runningTool.name)));
   const title = active
     ? runningTool
       ? [toolAction, toolDetail].filter(Boolean).join(" ")
       : thinking
-        ? "Thinking…"
-        : "Working…"
+        ? t.transcript.thinkingActive
+        : t.transcript.working
     : tools.length
-      ? `${tools.length} tool call${tools.length === 1 ? "" : "s"}`
-      : "Thinking";
+      ? t.tools.toolCalls(tools.length)
+      : t.transcript.thinking;
 
   const [displayed, setDisplayed] = useState<{ title: string; preview?: string; since: number } | null>(null);
 
@@ -118,7 +113,7 @@ export function ProcessGroup({
           {visibleTitle.title}
           {!open && visibleTitle.preview && <span className="text-muted-foreground/80"> · {visibleTitle.preview}</span>}
         </span>
-        {failed > 0 && <span className="shrink-0 text-destructive">· {failed} failed</span>}
+        {failed > 0 && <span className="shrink-0 text-destructive">· {t.tools.failedCount(failed)}</span>}
       </CollapsibleTrigger>
       <CollapsibleContent forceMount className="ml-2 mt-1 flex flex-col gap-2 border-l pl-3 data-[state=closed]:hidden">
         {children}

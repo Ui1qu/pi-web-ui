@@ -18,6 +18,7 @@ import type { BundledLanguage } from "shiki";
 import { CodeBlock, CodeBlockCopyButton, CodeBlockHeader } from "@/components/ai-elements/code-block";
 import { cn } from "@/lib/utils";
 import { isHttpsImageUrl } from "../../../core/dil/markdown";
+import { strings } from "../../../core/i18n/language";
 import { mathHtml } from "../math";
 import { layoutSkin, safeLinkUrl } from "../tokens";
 
@@ -55,7 +56,7 @@ export function FallbackListItem({ children, props }: FallbackProps) {
             type="checkbox"
             checked={checked === "true"}
             disabled
-            aria-label="Task status"
+            aria-label={strings().dil.taskStatus}
           />
           <div className="min-w-0">{children}</div>
         </div>
@@ -151,7 +152,7 @@ function CopyableCode({ code, language }: { readonly code: string; readonly lang
   return (
     <CodeBlock className="my-2" code={code} language={(language ?? "text") as BundledLanguage}>
       <CodeBlockHeader className="justify-end py-0.5">
-        <CodeBlockCopyButton aria-label="Copy code" />
+        <CodeBlockCopyButton aria-label={strings().dil.copyCode} />
       </CodeBlockHeader>
     </CodeBlock>
   );
@@ -181,7 +182,7 @@ function MermaidDiagram({ code }: { readonly code: string }) {
   if (rendered?.code !== code) return <CopyableCode code={code} />;
   return (
     <div
-      aria-label="Mermaid diagram"
+      aria-label={strings().dil.mermaidDiagram}
       className="my-2 overflow-x-auto [&>svg]:h-auto [&>svg]:max-w-full"
       role="img"
       // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid sanitizes its generated SVG in strict mode.

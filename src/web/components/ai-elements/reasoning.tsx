@@ -11,6 +11,7 @@ import { createContext, memo, useContext, useEffect, useMemo, useRef } from "rea
 import { Streamdown } from "streamdown";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { strings } from "@/src/core/i18n/language";
 
 import { Shimmer } from "./shimmer";
 
@@ -114,16 +115,12 @@ export type ReasoningTriggerProps = ComponentProps<typeof CollapsibleTrigger> & 
 
 const defaultGetThinkingMessage = (isStreaming: boolean, duration?: number) => {
   if (isStreaming || duration === 0) {
-    return <Shimmer duration={1}>Thinking...</Shimmer>;
+    return <Shimmer duration={1}>{strings().transcript.thinkingEllipsis}</Shimmer>;
   }
   if (duration === undefined) {
-    return <span className="shrink-0">Thought for a few seconds</span>;
+    return <span className="shrink-0">{strings().transcript.thoughtForAFewSeconds}</span>;
   }
-  return (
-    <span className="shrink-0">
-      Thought for {duration} {duration === 1 ? "second" : "seconds"}
-    </span>
-  );
+  return <span className="shrink-0">{strings().transcript.thoughtFor(duration)}</span>;
 };
 
 export const ReasoningTrigger = memo(

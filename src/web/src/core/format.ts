@@ -1,3 +1,5 @@
+import { strings } from "./i18n/language";
+
 export function shortModelName(id: string) {
   return id.replace(/^claude-/, "").replace(/-\d{8}$/, "");
 }
@@ -10,10 +12,11 @@ export function formatTime(isoTimestamp?: string) {
     const diffMins = Math.floor(diffMs / 60000);
     const diffHours = Math.floor(diffMs / 3600000);
     const days = Math.floor(diffMs / 86400000);
-    if (diffMins < 1) return "Just now";
-    if (diffMins < 60) return `${diffMins}m ago`;
-    if (diffHours < 24) return `${diffHours}h ago`;
-    if (days === 1) return "Yesterday";
+    const t = strings();
+    if (diffMins < 1) return t.time.justNow;
+    if (diffMins < 60) return t.time.minutesAgo(diffMins);
+    if (diffHours < 24) return t.time.hoursAgo(diffHours);
+    if (days === 1) return t.time.yesterday;
     if (days < 7) return date.toLocaleDateString([], { weekday: "long" });
     return date.toLocaleDateString([], { month: "short", day: "numeric" });
   } catch {
@@ -28,6 +31,15 @@ export function formatCompactTokens(count: number) {
   if (count < 1_000_000) return `${Math.round(count / 1000)}k`;
   if (count < 10_000_000) return `${(count / 1_000_000).toFixed(1)}M`;
   return `${Math.round(count / 1_000_000)}M`;
+}
+
+/** Human readable file size, e.g. 812 B, 4.3 KB, 1.2 MB. */
+export function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes < 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
 export function formatTokens(n: number) {

@@ -5,19 +5,24 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 import { THINKING_LEVELS } from "../../core/constants";
+import { type LanguagePreference, useStrings } from "../../core/i18n";
 import type { LightPalette, ThemeMode } from "../../core/types";
 import { Modal } from "./modal";
 
-const lightPalettes = [
-  { id: "warm-paper", label: "Warm Paper" },
-  { id: "solarized-light", label: "Solarized Light" },
-] as const;
+const lightPalettes = ["warm-paper", "solarized-light"] as const;
+const languages: { id: LanguagePreference; native: string }[] = [
+  { id: "system", native: "System" },
+  { id: "en", native: "English" },
+  { id: "zh", native: "中文" },
+];
 
 export function SettingsPanel(props: {
   authConfigured: boolean;
   authEnabled: boolean;
   autoCompaction: boolean;
+  language: LanguagePreference;
   lightPalette: LightPalette;
+  onSetLanguage: (language: LanguagePreference) => void;
   onSetLightPalette: (palette: LightPalette) => void;
   resolvedTheme: "light" | "dark";
   onClose: () => void;
@@ -32,13 +37,16 @@ export function SettingsPanel(props: {
   themeMode: ThemeMode;
   thinkingLevel: string;
 }) {
+  const t = useStrings();
   const [draftName, setDraftName] = useState(props.sessionName);
+  const themeLabels = { system: t.settings.themeSystem, light: t.settings.themeLight, dark: t.settings.themeDark };
+  const paletteLabels = { "warm-paper": t.settings.warmPaper, "solarized-light": t.settings.solarizedLight };
 
   return (
-    <Modal onClose={props.onClose} title="Settings">
+    <Modal onClose={props.onClose} title={t.settings.title}>
       <div className="space-y-5">
         <section className="space-y-2">
-          <h3 className="font-medium text-sm">Appearance</h3>
+          <h3 className="font-medium text-sm">{t.settings.appearance}</h3>
           <div className="grid grid-cols-3 gap-2">
             {(["system", "light", "dark"] as ThemeMode[]).map((theme) => (
               <Button
@@ -49,22 +57,39 @@ export function SettingsPanel(props: {
                 type="button"
                 variant={props.themeMode === theme ? "default" : "outline"}
               >
-                {theme}
+                {themeLabels[theme]}
+              </Button>
+            ))}
+          </div>
+        </section>
+
+        <section className="space-y-2">
+          <h3 className="font-medium text-sm">{t.settings.language}</h3>
+          <div className="grid grid-cols-3 gap-2">
+            {languages.map(({ id, native }) => (
+              <Button
+                aria-pressed={props.language === id}
+                key={id}
+                onClick={() => props.onSetLanguage(id)}
+                type="button"
+                variant={props.language === id ? "default" : "outline"}
+              >
+                {id === "system" ? t.settings.languageSystem : native}
               </Button>
             ))}
           </div>
         </section>
 
         <fieldset className="space-y-2">
-          <legend className="font-medium text-sm">Color Palette</legend>
+          <legend className="font-medium text-sm">{t.settings.colorPalette}</legend>
           <div className="grid grid-cols-2 gap-2">
             {props.resolvedTheme === "dark" ? (
               <div className="flex items-center gap-2 rounded-md border border-foreground px-2 py-1.5 text-sm">
                 <span aria-hidden="true" className="palette-swatch" data-swatch="solarized-dark" />
-                <span>Solarized Dark</span>
+                <span>{t.settings.solarizedDark}</span>
               </div>
             ) : (
-              lightPalettes.map(({ id, label }) => (
+              lightPalettes.map((id) => (
                 <label
                   className="flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-sm has-checked:border-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
                   key={id}
@@ -78,7 +103,7 @@ export function SettingsPanel(props: {
                     value={id}
                   />
                   <span aria-hidden="true" className="palette-swatch" data-swatch={id} />
-                  <span>{label}</span>
+                  <span>{paletteLabels[id]}</span>
                 </label>
               ))
             )}
@@ -86,19 +111,19 @@ export function SettingsPanel(props: {
         </fieldset>
 
         <section className="space-y-2">
-          <h3 className="font-medium text-sm">Session</h3>
+          <h3 className="font-medium text-sm">{t.settings.session}</h3>
           <div className="flex gap-2">
             <Input onChange={(event) => setDraftName(event.target.value)} value={draftName} />
             <Button onClick={() => props.onRenameSession(draftName)} type="button">
-              Rename
+              {t.settings.rename}
             </Button>
           </div>
         </section>
 
         <section className="space-y-2">
-          <h3 className="font-medium text-sm">Agent</h3>
+          <h3 className="font-medium text-sm">{t.settings.agent}</h3>
           <SettingRow
-            label="Auto-compaction"
+            label={t.settings.autoCompaction}
             onClick={() => props.onSetAutoCompaction(!props.autoCompaction)}
             value={props.autoCompaction}
           />
@@ -118,9 +143,9 @@ export function SettingsPanel(props: {
         </section>
 
         <section className="space-y-2">
-          <h3 className="font-medium text-sm">Display</h3>
+          <h3 className="font-medium text-sm">{t.settings.display}</h3>
           <SettingRow
-            label="Show thinking"
+            label={t.settings.showThinking}
             onClick={() => props.setShowThinking(!props.showThinking)}
             value={props.showThinking}
           />
@@ -128,8 +153,8 @@ export function SettingsPanel(props: {
 
         {props.authConfigured && (
           <section className="space-y-2">
-            <h3 className="font-medium text-sm">Authentication</h3>
-            <SettingRow label="Require login" onClick={props.onToggleAuth} value={props.authEnabled} />
+            <h3 className="font-medium text-sm">{t.settings.authentication}</h3>
+            <SettingRow label={t.settings.requireLogin} onClick={props.onToggleAuth} value={props.authEnabled} />
           </section>
         )}
       </div>
@@ -138,6 +163,7 @@ export function SettingsPanel(props: {
 }
 
 function SettingRow({ label, onClick, value }: { label: string; onClick: () => void; value: boolean }) {
+  const t = useStrings();
   return (
     <button
       className="flex w-full items-center justify-between rounded-md border px-3 py-2"
@@ -151,7 +177,7 @@ function SettingRow({ label, onClick, value }: { label: string; onClick: () => v
           value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground",
         )}
       >
-        {value ? "On" : "Off"}
+        {value ? t.common.on : t.common.off}
       </span>
     </button>
   );

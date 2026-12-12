@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import type { LanguagePreference } from "../i18n/dictionary";
 import type { PiClient } from "../pi-client";
 import type {
   ChatItem,
@@ -6,6 +7,7 @@ import type {
   ConnectionState,
   ContextUsage,
   ExtensionDialog,
+  FilesView,
   GitDiffResult,
   GitStatusResult,
   LightPalette,
@@ -86,6 +88,7 @@ export type SettingsSlice = {
   themeMode: ThemeMode;
   lightPalette: LightPalette;
   showThinking: boolean;
+  language: LanguagePreference;
   refreshSettingsState: () => Promise<void>;
   refreshAuthState: () => Promise<void>;
   setAvailableModels: (models: ModelInfo[]) => void;
@@ -97,6 +100,7 @@ export type SettingsSlice = {
   setThemeMode: (mode: ThemeMode) => void;
   setLightPalette: (palette: LightPalette) => void;
   setShowThinking: (show: boolean) => void;
+  setLanguage: (language: LanguagePreference) => void;
   cycleThinking: () => Promise<void>;
   selectModel: (model: ModelInfo) => Promise<void>;
   setAutoCompactionRemote: (enabled: boolean) => Promise<void>;
@@ -119,6 +123,18 @@ export type RightPanelSlice = {
   rightPanelHasOpened: boolean;
   upsertRightPanelTab: (tab: RightPanelTab, replaceId?: string) => void;
   openGitDiff: () => Promise<void>;
+  /** Open the workspace file browser tab and re-read the current session cwd. */
+  openFiles: () => Promise<void>;
+  /** Expand or collapse a directory, loading its entries on first expand. */
+  toggleFilesDirectory: (path: string) => void;
+  /** Re-read the workspace root and every expanded directory. */
+  refreshFilesTab: () => Promise<void>;
+  /** Open an image file in the right panel preview. */
+  openImageFile: (path: string, size?: number | null) => void;
+  /** Switch the file browser between the tree list and the icon grid. */
+  setFilesView: (view: FilesView) => void;
+  /** Show one directory in the icon grid, loading it on first visit. */
+  openFilesDirectory: (path: string) => void;
   refreshRightPanelTab: (tab: RightPanelTab) => void;
   closeRightPanelTab: (id: string) => void;
   setActiveRightPanelTabId: (id: string | null) => void;

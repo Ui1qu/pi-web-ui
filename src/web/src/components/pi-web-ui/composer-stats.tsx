@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 import { formatCompactTokens } from "../../core/format";
+import { useStrings } from "../../core/i18n";
 import { usePiWebUiStore } from "../../core/store";
 import type { UsageTotals } from "../../core/types";
 import { ContextPopover } from "./context-popover";
@@ -17,6 +18,7 @@ function exactTokens(value: number) {
 }
 
 export function ComposerStats() {
+  const t = useStrings();
   const usageTotals = usePiWebUiStore((state) => state.usageTotals);
   const contextUsage = usePiWebUiStore((state) => state.contextUsage);
   const contextWindowSize = usePiWebUiStore((state) => state.contextWindowSize);
@@ -68,7 +70,7 @@ export function ComposerStats() {
           <button
             aria-expanded={open === "usage"}
             aria-haspopup="dialog"
-            aria-label={`Token usage ${formatCompactTokens(total)} tokens`}
+            aria-label={t.composer.tokenUsage(formatCompactTokens(total))}
             className={cn(pillClass, open === "usage" && "bg-muted text-foreground")}
             onClick={() => setOpen(open === "usage" ? null : "usage")}
             type="button"
@@ -78,7 +80,9 @@ export function ComposerStats() {
             {cacheHit !== null && (
               <>
                 <span className="hidden opacity-40 sm:inline">·</span>
-                <span>Cache hit {cacheHit.toFixed(1)}%</span>
+                <span>
+                  {t.composer.cacheHit} {cacheHit.toFixed(1)}%
+                </span>
               </>
             )}
           </button>
@@ -90,13 +94,13 @@ export function ComposerStats() {
           <button
             aria-expanded={open === "context"}
             aria-haspopup="dialog"
-            aria-label={`Context used ${percent.toFixed(1)}%`}
+            aria-label={t.composer.contextUsed(percent.toFixed(1))}
             className={cn(pillClass, open === "context" && "bg-muted text-foreground")}
             onClick={() => setOpen(open === "context" ? null : "context")}
             type="button"
           >
             <svg className="-rotate-90" height={14} viewBox="0 0 14 14" width={14}>
-              <title>Context used</title>
+              <title>{t.composer.contextUsedTitle}</title>
               <circle
                 className="stroke-muted-foreground/25"
                 cx={7}
@@ -145,25 +149,26 @@ function UsagePanel({
   total: number;
   usageTotals: UsageTotals;
 }) {
+  const t = useStrings();
   const rows = [
-    { label: "Uncached input", value: usageTotals.input },
-    { label: "Cache read", value: usageTotals.cacheRead },
-    ...(usageTotals.cacheWrite > 0 ? [{ label: "Cache write", value: usageTotals.cacheWrite }] : []),
-    { label: "Output", value: usageTotals.output },
-    ...(cacheHit !== null ? [{ label: "Cache hit", text: `${cacheHit.toFixed(1)}%` }] : []),
-    ...(usageTotals.cost > 0 ? [{ label: "Cost", text: `$${usageTotals.cost.toFixed(3)}` }] : []),
+    { label: t.composer.uncachedInput, value: usageTotals.input },
+    { label: t.composer.cacheRead, value: usageTotals.cacheRead },
+    ...(usageTotals.cacheWrite > 0 ? [{ label: t.composer.cacheWrite, value: usageTotals.cacheWrite }] : []),
+    { label: t.composer.output, value: usageTotals.output },
+    ...(cacheHit !== null ? [{ label: t.composer.cacheHit, text: `${cacheHit.toFixed(1)}%` }] : []),
+    ...(usageTotals.cost > 0 ? [{ label: t.composer.cost, text: `$${usageTotals.cost.toFixed(3)}` }] : []),
   ];
 
   return (
     <div
-      aria-label="Token usage"
+      aria-label={t.composer.tokenUsageTitle}
       className="absolute bottom-full left-1/2 z-20 mb-2 w-60 max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-lg"
       role="dialog"
     >
       <div className="flex items-center justify-between text-xs">
         <span className="flex items-center gap-1.5 font-medium">
           <DatabaseIcon className="size-3.5" />
-          Token usage
+          {t.composer.tokenUsageTitle}
         </span>
         <span className="text-muted-foreground tabular-nums">{formatCompactTokens(total)} tok</span>
       </div>

@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { useStrings } from "../../core/i18n";
+import { strings } from "../../core/i18n/language";
 
 export type TranscriptQuote = { id: string; source: string; text: string; comment?: string };
 
@@ -75,7 +77,10 @@ export function TranscriptQuoteAction({
       }
       setSelection({
         text: selected.toString(),
-        source: start === end ? start.dataset.quoteSource || "Transcript" : "Transcript",
+        source:
+          start === end
+            ? start.dataset.quoteSource || strings().transcript.transcript
+            : strings().transcript.transcript,
         left: Math.max(8, Math.min(rect.left, window.innerWidth - 200)),
         top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 48)),
       });
@@ -129,12 +134,13 @@ export function TranscriptQuotePreview({
   onEdit: (id: string, comment: string) => void;
   onRemove: (id: string) => void;
 }) {
+  const t = useStrings();
   const [editingId, setEditingId] = useState<string | null>(null);
   if (!quotes.length) return null;
   return (
     <div
       role="group"
-      aria-label="Quoted selections"
+      aria-label={t.transcript.quotedSelections}
       className="mx-3 mt-3 max-h-32 min-w-0 self-stretch space-y-2 overflow-y-auto"
     >
       {quotes.map((quote) => (
@@ -148,7 +154,7 @@ export function TranscriptQuotePreview({
             {quote.comment !== undefined &&
               (editingId === quote.id ? (
                 <Textarea
-                  aria-label={`Comment on ${quote.source}`}
+                  aria-label={t.transcript.commentOn(quote.source)}
                   className="mt-1 min-h-8 text-xs"
                   onChange={(event) => onEdit(quote.id, event.currentTarget.value)}
                   onKeyDown={(event) => {
@@ -165,7 +171,7 @@ export function TranscriptQuotePreview({
           </div>
           {quote.comment !== undefined && (
             <button
-              aria-label={editingId === quote.id ? "Done editing comment" : `Edit comment on ${quote.source}`}
+              aria-label={editingId === quote.id ? t.transcript.doneEditing : t.transcript.editComment(quote.source)}
               className="self-start rounded p-1 hover:bg-muted"
               onClick={() => setEditingId((id) => (id === quote.id ? null : quote.id))}
               type="button"
@@ -174,7 +180,7 @@ export function TranscriptQuotePreview({
             </button>
           )}
           <button
-            aria-label="Remove quote"
+            aria-label={t.transcript.removeQuote}
             className="self-start rounded p-1 hover:bg-muted"
             onClick={() => onRemove(quote.id)}
             type="button"

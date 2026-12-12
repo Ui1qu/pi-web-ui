@@ -2,11 +2,18 @@ import { PaperclipIcon, XIcon } from "lucide-react";
 
 import { PromptInputButton, PromptInputHeader, usePromptInputAttachments } from "@/components/ai-elements/prompt-input";
 
+import { useStrings } from "../../core/i18n";
+
 export function PromptAttachmentButton({ disabled = false }: { disabled?: boolean }) {
   const attachments = usePromptInputAttachments();
 
   return (
-    <PromptInputButton disabled={disabled} onClick={attachments.openFileDialog} tooltip="Attach images" type="button">
+    <PromptInputButton
+      disabled={disabled}
+      onClick={attachments.openFileDialog}
+      tooltip={useStrings().composer.attachImages}
+      type="button"
+    >
       <PaperclipIcon className="size-4" />
     </PromptInputButton>
   );

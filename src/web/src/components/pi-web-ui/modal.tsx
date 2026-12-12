@@ -3,11 +3,14 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 
+import { useStrings } from "../../core/i18n";
+
 export function Modal({ children, onClose, title }: { children: ReactNode; onClose: () => void; title: string }) {
+  const t = useStrings();
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]">
       <button
-        aria-label="Close dialog"
+        aria-label={t.common.closeDialog}
         className="absolute inset-0 bg-background/80 backdrop-blur-sm"
         onMouseDown={onClose}
         type="button"

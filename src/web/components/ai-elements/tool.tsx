@@ -15,6 +15,7 @@ import { isValidElement, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
+import { strings } from "@/src/core/i18n/language";
 
 import { CodeBlock } from "./code-block";
 
@@ -146,7 +147,9 @@ export const ToolInput = ({ className, input, ...props }: ToolInputProps) => {
 
   return (
     <div className={cn("space-y-1.5 overflow-hidden", className)} {...props}>
-      <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">Parameters</h4>
+      <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
+        {strings().tools.parameters}
+      </h4>
       <div className="overflow-hidden rounded-md bg-muted/35">
         <CodeBlock code={visibleCode} className={cn(isLong && "rounded-b-none border-b-0")} language="json" />
         {isLong && (

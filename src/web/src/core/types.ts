@@ -288,7 +288,59 @@ export type GitDiffPanelTab = {
   updatedAt: number;
 };
 
-export type RightPanelTab = GitDiffPanelTab | import("./lens-client").LensPanelTab;
+/** One entry of a workspace directory listing. Paths are absolute on the Pi host. */
+export type FileTreeEntry = {
+  path: string;
+  name: string;
+  isDirectory: boolean;
+  size: number | null;
+  mtime: number;
+};
+
+export type FileListResult = {
+  /** Absolute path of the listed directory. */
+  path: string;
+  items: FileTreeEntry[];
+};
+
+export type FilesDirectoryState = {
+  items: FileTreeEntry[];
+  loading: boolean;
+  error?: string;
+};
+
+export type FilesView = "list" | "icons";
+
+export type FilesPanelTab = {
+  id: "files";
+  kind: "files";
+  title: string;
+  /** Absolute workspace root; null until the first listing resolves it. */
+  root: string | null;
+  /** Directory listings keyed by absolute directory path. */
+  dirs: Record<string, FilesDirectoryState>;
+  /** Expanded directory paths, used by the list view. */
+  expanded: string[];
+  /** List (tree) or icons (browse one directory at a time). */
+  view: FilesView;
+  /** Directory shown in the icons view; null means the workspace root. */
+  path: string | null;
+  updatedAt: number;
+};
+
+export type ImagePanelTab = {
+  id: `image:${string}`;
+  kind: "image";
+  title: string;
+  /** Absolute path of the image on the Pi host. */
+  path: string;
+  size: number | null;
+  /** Bumped on refresh so the browser reloads the file instead of its cache. */
+  version: number;
+  updatedAt: number;
+};
+
+export type RightPanelTab = GitDiffPanelTab | FilesPanelTab | ImagePanelTab | import("./lens-client").LensPanelTab;
 
 export type ExtensionDialog = {
   id: string;
@@ -310,3 +362,44 @@ export type CommandAction = {
 };
 
 export type ChatSubmitStatus = ChatStatus;
+
+export type UiCommandMode = "native" | "dispatch" | "terminal";
+
+/** A slash command the composer can insert or run. */
+export type UiCommand = {
+  name: string;
+  description?: string;
+  args?: string;
+  group?: string;
+  source?: "builtin" | "extension" | "prompt" | "skill";
+  mode?: UiCommandMode;
+  takesArgs?: boolean;
+};
+
+/** One `@` file suggestion. */
+export type FileMatch = {
+  path: string;
+  name: string;
+  dir: string;
+};
+
+export type SessionSummary = {
+  path: string;
+  name?: string;
+  preview?: string;
+  cwd?: string;
+  updatedAt?: number;
+  current?: boolean;
+};
+
+/** Result of `run_command`. */
+export type RunCommandResult = {
+  /** Machine-readable reason the browser should localize itself. */
+  code?: "terminal-only";
+  handled?: boolean;
+  message?: string;
+  action?: "open-model-picker" | "open-settings" | "open-session-picker" | "copy";
+  text?: string;
+  path?: string;
+  sessions?: SessionSummary[];
+};

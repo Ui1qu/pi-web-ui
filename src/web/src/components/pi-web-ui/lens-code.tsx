@@ -3,6 +3,7 @@ import { type BundledLanguage, bundledLanguages } from "shiki";
 import { CodeBlockContent } from "@/components/ai-elements/code-block";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { strings } from "../../core/i18n/language";
 import { getFileLines } from "../../core/lens-client";
 import type { FileLinesPage, LensReference } from "../../core/lens-reference";
 
@@ -60,12 +61,12 @@ export function LensCode({
     try {
       const result = await getFileLines(page.path, { start: end, count: Math.min(100, limit - end + 1) });
       if (result.kind !== "file" || result.version !== page.version) {
-        setError("File changed. Reopen the preview.");
+        setError(strings().lens.fileChanged);
         return;
       }
       setExtended({ ...content, lines: [...content.lines, ...result.lines], eof: result.eof });
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "File cannot be read");
+      setError(failure instanceof Error ? failure.message : strings().lens.cannotRead);
     } finally {
       setLoading(false);
       pending.current = false;
@@ -74,7 +75,7 @@ export function LensCode({
 
   return (
     <div
-      aria-label="File contents"
+      aria-label={strings().lens.fileContents}
       className={cn("min-h-0 overflow-auto py-2", preview ? "max-h-64" : "flex-1")}
       onScroll={
         next
