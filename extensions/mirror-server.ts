@@ -22,9 +22,38 @@ import {
   type DilViewStateEntry,
   parseDilViewState,
 } from "./dil-view-state.ts";
+import {
+  BUILTIN_BY_NAME,
+  invalidateFileListCache,
+  mergeUiCommands,
+  searchWorkspaceFiles,
+} from "./commands.ts";
 import { readFileLines } from "./file-lines";
 import { readGitChanges } from "./git-changes";
 import { createDilPrompt } from "./system-prompt";
+
+const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+/** Flatten an assistant/user message content into plain text. */
+function messageText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return "";
+  return content
+    .map((block) => (block && typeof block === "object" && "text" in block ? String(block.text) : ""))
+    .join("")
+    .trim();
+}
+
+/** Working directory recorded in the session header. */
+function sessionCwd(ctx: ExtensionContext | null): string {
+  if (!ctx) return process.cwd();
+  try {
+    const entries = ctx.sessionManager.getEntries() as SessionEntry[];
+    const header = entries.find((entry) => entry.type === "session");
+    if (typeof header?.cwd === "string" && header.cwd) return header.cwd;
+  } catch {}
+  return process.cwd();
+}
 
 type SettingsData = {
   port?: string | number;
@@ -109,6 +138,34 @@ const AGENT_DIR = path.resolve(
   ),
 );
 
+// Remembers that the web UI was activated for this session so `/reload` can restore the server.
+const ACTIVATION_MARKER = path.join(AGENT_DIR, "webui-active.json");
+
+type ActivationMarker = { pid?: number; sessionFile?: string | null; at?: number };
+
+function writeActivationMarker(sessionFile: string | null | undefined) {
+  try {
+    fs.writeFileSync(
+      ACTIVATION_MARKER,
+      JSON.stringify({ pid: process.pid, sessionFile: sessionFile ?? null, at: Date.now() }),
+    );
+  } catch {}
+}
+
+function readActivationMarker(): ActivationMarker | null {
+  try {
+    return JSON.parse(fs.readFileSync(ACTIVATION_MARKER, "utf8")) as ActivationMarker;
+  } catch {
+    return null;
+  }
+}
+
+function clearActivationMarker() {
+  try {
+    fs.unlinkSync(ACTIVATION_MARKER);
+  } catch {}
+}
+
 // Load pi-web-ui settings from the Pi agent directory (falls back to env vars)
 function loadSettings(): {
   port: number;
@@ -182,6 +239,8 @@ const MIME_TYPES: Record<string, string> = {
   ".map": "application/json",
   ".webmanifest": "application/manifest+json",
   ".png": "image/png",
+  ".bmp": "image/bmp",
+  ".avif": "image/avif",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".gif": "image/gif",
@@ -327,6 +386,7 @@ export default function (pi: ExtensionAPI) {
       flushViewStates();
       stopServer();
       ctx.ui.setStatus("webui", "");
+      clearActivationMarker();
       ctx.ui.notify("pi-web-ui server stopped", "info");
     },
   });
@@ -368,10 +428,12 @@ export default function (pi: ExtensionAPI) {
       // Capture full ExtensionCommandContext for session-control methods (navigateTree, fork, etc.).
       // Cleared on session_start/session_shutdown; user must re-run /webui after session replacement.
       latestExecuteCtx = ctx;
+      writeActivationMarker(ctx.sessionManager.getSessionFile());
       broadcast({ type: "event", event: "webui_state", payload: { advancedFeatures: true } });
     },
   });
 
+  // Internal command bridge.
   // ═══════════════════════════════════════
   // Event forwarding — subscribe to all Pi events
   // ═══════════════════════════════════════
@@ -410,6 +472,7 @@ export default function (pi: ExtensionAPI) {
           if (call) call.update = liveEvent;
         } else if (eventType === "tool_execution_end") {
           liveToolEvents.delete(eventPayload.toolCallId);
+          invalidateFileListCache();
         }
       }
 
@@ -439,14 +502,38 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", async (_event, ctx) => {
     latestCtx = ctx;
     compacting = false;
-    advancedFeaturesEnabled = false;
     latestExecuteCtx = null;
-    stopServer();
     liveToolEvents.clear();
-    broadcast({ type: "event", event: "webui_state", payload: { advancedFeatures: false } });
     turnCount = 0;
     titleSet = false;
     userMessages = [];
+
+    const sessionFile = ctx.sessionManager.getSessionFile();
+    const marker = readActivationMarker();
+    // Same process + same session means an extension reload: restore the server we had.
+    const resumable =
+      marker !== null && marker.pid === process.pid && (marker.sessionFile ?? null) === (sessionFile ?? null);
+    if (resumable) {
+      advancedFeaturesEnabled = true;
+      try {
+        await startServer();
+        dilPrompt.activate();
+        latestCtx?.ui.notify(`pi-web-ui resumed: ${mirrorUrl}`, "info");
+      } catch (error) {
+        latestCtx?.ui.notify(
+          `pi-web-ui could not resume: ${error instanceof Error ? error.message : String(error)}`,
+          "warning",
+        );
+      }
+      // Inline editing still needs a fresh /webui command context.
+      broadcast({ type: "event", event: "webui_state", payload: { advancedFeatures: false } });
+      return;
+    }
+
+    advancedFeaturesEnabled = false;
+    if (marker && marker.pid !== process.pid) clearActivationMarker();
+    stopServer();
+    broadcast({ type: "event", event: "webui_state", payload: { advancedFeatures: false } });
   });
 
   pi.on("turn_start", async (_event, ctx) => {
@@ -871,6 +958,7 @@ export default function (pi: ExtensionAPI) {
 
         case "get_files": {
           const explicitPath = typeof params.path === "string" ? params.path : "";
+          const showHidden = params.showHidden === true;
           let dirPath = explicitPath || process.cwd();
           if (!explicitPath && latestCtx) {
             try {
@@ -879,7 +967,7 @@ export default function (pi: ExtensionAPI) {
               if (typeof sessionEntry?.cwd === "string") dirPath = sessionEntry.cwd;
             } catch {}
           }
-          sendTo(ws, success(getFileList(dirPath)));
+          sendTo(ws, success(getFileList(dirPath, showHidden)));
           break;
         }
 
@@ -971,6 +1059,236 @@ export default function (pi: ExtensionAPI) {
           break;
         }
 
+        // ═══════════════════════════════════
+        // Slash commands
+        // ═══════════════════════════════════
+        case "get_commands": {
+          const dynamic = pi.getCommands().map((command) => ({
+            name: command.name,
+            description: command.description,
+            source: command.source,
+          }));
+          sendTo(ws, success({ commands: mergeUiCommands(dynamic) }));
+          break;
+        }
+
+        case "search_files": {
+          const query = typeof params.query === "string" ? params.query : "";
+          const limit = typeof params.limit === "number" ? Math.min(Math.max(params.limit, 1), 100) : 30;
+          const cwd = sessionCwd(ctx);
+          sendTo(ws, success({ cwd, files: searchWorkspaceFiles(cwd, query, limit) }));
+          break;
+        }
+
+        case "run_command": {
+          if (!ctx) {
+            sendTo(ws, error("No context available"));
+            break;
+          }
+          const name = typeof params.name === "string" ? params.name.trim().replace(/^\/+/, "") : "";
+          const args = typeof params.args === "string" ? params.args.trim() : "";
+          if (!name) throw new Error("Command name required");
+
+          const spec = BUILTIN_BY_NAME.get(name);
+          const isDynamic = pi.getCommands().some((command) => command.name === name);
+          if (!spec && !isDynamic) throw new Error(`Unknown command: /${name}`);
+
+          if (spec?.mode === "terminal") {
+            sendTo(
+              ws,
+              success({
+                code: "terminal-only",
+                handled: false,
+                message: `/${name} needs the terminal TUI.`,
+              }),
+            );
+            break;
+          }
+
+          // Extension commands, prompt templates, and skills dispatch through Pi itself.
+          if (!spec && isDynamic) {
+            pi.sendUserMessage(`/${name}${args ? ` ${args}` : ""}`, { expandPromptTemplates: true });
+            sendTo(ws, success({ handled: true, message: `Ran /${name}` }));
+            break;
+          }
+
+          switch (name) {
+            case "compact": {
+              if (compacting) throw new Error("Compaction already in progress");
+              compacting = true;
+              ctx.compact({ customInstructions: args || undefined });
+              sendTo(ws, success({ handled: true, message: "Compacting context…" }));
+              break;
+            }
+            case "export": {
+              const sessionFile = ctx.sessionManager.getSessionFile();
+              if (!sessionFile) throw new Error("No session file to export");
+              if (!fs.existsSync(sessionFile))
+                throw new Error("This session has not been written to disk yet — send one message, then export again");
+              const { execFileSync } = await import("node:child_process");
+              const output = execFileSync("pi", ["--export", sessionFile, ...(args ? [args] : [])], {
+                cwd: process.cwd(),
+                timeout: 30_000,
+                encoding: "utf-8",
+              });
+              const outputPath = output.trim().split("\n").pop() || sessionFile.replace(".jsonl", ".html");
+              sendTo(ws, success({ handled: true, path: outputPath, message: `Exported: ${outputPath}` }));
+              break;
+            }
+            case "session": {
+              const usage = ctx.getContextUsage();
+              const entries = ctx.sessionManager.getEntries();
+              let userMessages = 0;
+              let assistantMessages = 0;
+              let toolCalls = 0;
+              for (const entry of entries) {
+                if (entry.type !== "message") continue;
+                const role = (entry as SessionEntry).message?.role;
+                if (role === "user") userMessages++;
+                else if (role === "assistant") assistantMessages++;
+                else if (role === "toolResult") toolCalls++;
+              }
+              const lines = [
+                `Session: ${pi.getSessionName() || "(unnamed)"}`,
+                `File: ${ctx.sessionManager.getSessionFile() ?? "(none)"}`,
+                `Cwd: ${sessionCwd(ctx)}`,
+                `Model: ${ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "(none)"}`,
+                `Thinking: ${pi.getThinkingLevel()}`,
+                `Messages: ${userMessages} user, ${assistantMessages} assistant, ${toolCalls} tool calls`,
+                usage ? `Context: ~${usage.tokens ?? 0} tokens` : "",
+              ].filter(Boolean);
+              sendTo(ws, success({ handled: true, message: lines.join("\n") }));
+              break;
+            }
+            case "copy": {
+              const branch = ctx.sessionManager.getBranch();
+              const last = [...branch]
+                .reverse()
+                .find((entry) => entry.type === "message" && (entry as SessionEntry).message?.role === "assistant");
+              const text = last ? messageText((last as SessionEntry).message?.content) : "";
+              if (!text) throw new Error("No assistant message to copy yet");
+              sendTo(ws, success({ handled: true, action: "copy", text, message: "Copied the last assistant message" }));
+              break;
+            }
+            case "name": {
+              if (!args) {
+                sendTo(ws, success({ handled: true, message: `Session name: ${pi.getSessionName() || "(unnamed)"}` }));
+                break;
+              }
+              pi.setSessionName(args);
+              sendTo(ws, success({ handled: true, message: `Session renamed to: ${args}` }));
+              break;
+            }
+            case "model": {
+              if (!args) {
+                sendTo(ws, success({ handled: true, action: "open-model-picker" }));
+                break;
+              }
+              const models = await ctx.modelRegistry.getAvailable();
+              const needle = args.toLowerCase();
+              const match =
+                models.find((candidate) => `${candidate.provider}/${candidate.id}`.toLowerCase() === needle) ??
+                models.find((candidate) => candidate.id.toLowerCase() === needle) ??
+                models.find((candidate) => `${candidate.provider}/${candidate.id}`.toLowerCase().includes(needle));
+              if (!match) throw new Error(`Model not found: ${args}`);
+              if (!(await pi.setModel(match))) throw new Error("No API key for this model");
+              sendTo(ws, success({ handled: true, message: `Model: ${match.provider}/${match.id}` }));
+              break;
+            }
+            case "thinking": {
+              if (!args) {
+                sendTo(
+                  ws,
+                  success({
+                    handled: true,
+                    message: `Thinking level: ${pi.getThinkingLevel()}\nLevels: ${THINKING_LEVELS.join(", ")}`,
+                  }),
+                );
+                break;
+              }
+              const level = args.toLowerCase();
+              if (!THINKING_LEVELS.includes(level as (typeof THINKING_LEVELS)[number]))
+                throw new Error(`Unknown thinking level: ${args}. Use one of ${THINKING_LEVELS.join(", ")}`);
+              pi.setThinkingLevel(level as (typeof THINKING_LEVELS)[number]);
+              sendTo(ws, success({ handled: true, message: `Thinking level: ${level}` }));
+              break;
+            }
+            case "scoped-models": {
+              const scoped = ctx.scopedModels ?? [];
+              const message = scoped.length
+                ? [
+                    "Models scoped to this session:",
+                    ...scoped.map(
+                      (entry) =>
+                        `- ${entry.model.provider}/${entry.model.id}${entry.thinkingLevel ? `:${entry.thinkingLevel}` : ""}`,
+                    ),
+                  ].join("\n")
+                : "No model scoping configured — every available model is usable.";
+              sendTo(ws, success({ handled: true, message }));
+              break;
+            }
+            case "settings": {
+              sendTo(ws, success({ handled: true, action: "open-settings" }));
+              break;
+            }
+            case "mcp": {
+              let message = "MCP management (sign-in, reconnect, enable/disable) stays in the terminal.";
+              try {
+                const servers = (pi as unknown as { getMcpServers?: () => unknown }).getMcpServers?.();
+                if (servers && typeof servers === "object" && Object.keys(servers).length > 0) {
+                  message = ["MCP servers:", ...Object.keys(servers).map((key) => `- ${key}`), "", message].join("\n");
+                }
+              } catch {}
+              sendTo(ws, success({ handled: true, message }));
+              break;
+            }
+            case "changelog": {
+              const candidates: string[] = [];
+              const addFromPackage = (specifier: string) => {
+                try {
+                  let dir = path.dirname(require.resolve(specifier));
+                  for (let depth = 0; depth < 5; depth++) {
+                    candidates.push(path.join(dir, "CHANGELOG.md"));
+                    dir = path.dirname(dir);
+                  }
+                } catch {}
+              };
+              addFromPackage("@earendil-works/pi-coding-agent");
+              candidates.push(path.join(__dirname, "..", "CHANGELOG.md"));
+              const file = candidates.find((candidate) => fs.existsSync(candidate));
+              if (!file) throw new Error("Changelog not found for this Pi install");
+              const text = fs.readFileSync(file, "utf8").split("\n").slice(0, 80).join("\n");
+              sendTo(ws, success({ handled: true, message: `Changelog (${file})\n\n${text}` }));
+              break;
+            }
+            case "hotkeys": {
+              const message = [
+                "Web UI:",
+                "- Ctrl/⌘+K — command palette (when the composer is not focused)",
+                "- / — focus the composer",
+                "- Esc — close panels / abort the running turn",
+                "- /command in the composer — slash commands, @path — file references",
+                "",
+                "Terminal TUI keeps its own bindings; run /hotkeys there for the full list.",
+              ].join("\n");
+              sendTo(ws, success({ handled: true, message }));
+              break;
+            }
+            // Session replacement stays in the terminal: it tears the extension down,
+            // and the browser tab would stay disconnected until /webui runs again.
+            case "new":
+            case "clone":
+            case "reload":
+            case "resume": {
+              sendTo(ws, success({ code: "terminal-only", handled: false, message: `/${name} needs the terminal TUI.` }));
+              break;
+            }
+            default:
+              throw new Error(`/${name} is not available in Pi Web UI`);
+          }
+          break;
+        }
+
         case "extension_ui_response": {
           sendTo(ws, success());
           break;
@@ -1022,6 +1340,57 @@ export default function (pi: ExtensionAPI) {
   }
 
   // ═══════════════════════════════════════
+  // Workspace files (preview and download)
+  // ═══════════════════════════════════════
+
+  const WORKSPACE_FILE_ROUTE = "/api/file";
+
+  /**
+   * Stream one workspace file to the browser. Only files under the session cwd are
+   * served, symlinks are resolved first, and `download=1` switches to an attachment.
+   */
+  function serveWorkspaceFile(req: http.IncomingMessage, res: http.ServerResponse) {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const requested = url.searchParams.get("path") ?? "";
+    if (!requested) {
+      res.writeHead(400);
+      res.end("path required");
+      return;
+    }
+    try {
+      const root = fs.realpathSync(sessionCwd(latestCtx));
+      const target = fs.realpathSync(requested);
+      if (target !== root && !target.startsWith(root + path.sep)) {
+        res.writeHead(403);
+        res.end("Forbidden");
+        return;
+      }
+      const stat = fs.statSync(target);
+      if (!stat.isFile()) {
+        res.writeHead(404);
+        res.end("Not Found");
+        return;
+      }
+      const filename = path.basename(target);
+      const headers: http.OutgoingHttpHeaders = {
+        "Cache-Control": "no-store",
+        "Content-Length": stat.size,
+        "Content-Type": MIME_TYPES[path.extname(target).toLowerCase()] || "application/octet-stream",
+        "X-Content-Type-Options": "nosniff",
+      };
+      if (url.searchParams.get("download") === "1") {
+        const ascii = filename.replace(/[^\x20-\x7e]/g, "_").replace(/["\\]/g, "_");
+        headers["Content-Disposition"] = `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+      }
+      res.writeHead(200, headers);
+      fs.createReadStream(target).pipe(res);
+    } catch {
+      res.writeHead(404);
+      res.end("Not Found");
+    }
+  }
+
+  // ═══════════════════════════════════════
   // File browser
   // ═══════════════════════════════════════
 
@@ -1047,7 +1416,7 @@ export default function (pi: ExtensionAPI) {
     ".parcel-cache",
   ]);
 
-  function getFileList(dirPath: string) {
+  function getFileList(dirPath: string, showHidden = false) {
     if (!fs.existsSync(dirPath) || !fs.statSync(dirPath).isDirectory()) {
       throw new Error("Not a directory");
     }
@@ -1056,7 +1425,8 @@ export default function (pi: ExtensionAPI) {
     const items: FileListItem[] = [];
 
     for (const entry of entries) {
-      if (entry.name.startsWith(".") && entry.name !== ".env") continue;
+      if (entry.name === ".git") continue;
+      if (!showHidden && entry.name.startsWith(".") && entry.name !== ".env") continue;
       if (IGNORED_NAMES.has(entry.name)) continue;
 
       try {
@@ -1101,7 +1471,13 @@ export default function (pi: ExtensionAPI) {
       rejectStart(error);
     };
 
-    server = http.createServer(serveStaticFile);
+    server = http.createServer((req, res) => {
+      if ((req.url ?? "").split("?")[0] === WORKSPACE_FILE_ROUTE) {
+        serveWorkspaceFile(req, res);
+        return;
+      }
+      serveStaticFile(req, res);
+    });
     wss = new WebSocketServer({ noServer: true });
 
     server.on("upgrade", (request, socket, head) => {

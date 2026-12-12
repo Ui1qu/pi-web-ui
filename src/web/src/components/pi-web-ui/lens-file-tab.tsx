@@ -1,9 +1,11 @@
 import { Loader2Icon } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useStrings } from "../../core/i18n";
 import { type LensPanelTab, openLensFile, rememberLensChoice } from "../../core/lens-client";
 import { LensCode } from "./lens-code";
 
 export default function LensFileTab({ tab }: { tab: LensPanelTab }) {
+  const t = useStrings();
   const { result } = tab;
   if (tab.error) {
     return (
@@ -16,7 +18,7 @@ export default function LensFileTab({ tab }: { tab: LensPanelTab }) {
           variant="outline"
           onClick={() => void openLensFile(tab.reference, { replace: tab, refresh: true })}
         >
-          Try again
+          {t.common.retry}
         </Button>
       </div>
     );
@@ -24,7 +26,7 @@ export default function LensFileTab({ tab }: { tab: LensPanelTab }) {
   if (!result) {
     return (
       <div className="flex items-center gap-2 p-3 text-muted-foreground text-sm" role="status">
-        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> Loading file
+        <Loader2Icon className="size-4 animate-spin" aria-hidden="true" /> {t.rightPanel.loadingFile}
       </div>
     );
   }
@@ -32,7 +34,7 @@ export default function LensFileTab({ tab }: { tab: LensPanelTab }) {
     return (
       <div
         className="flex max-h-full flex-col items-start gap-1 overflow-auto p-3"
-        aria-label="Matching files"
+        aria-label={t.lens.matchingFiles}
         role="group"
       >
         {result.candidates.map((candidate) => (

@@ -1,9 +1,11 @@
+import { useStrings } from "../../core/i18n";
 import type { CommandAction } from "../../core/types";
 import { Modal } from "./modal";
 
 export function CommandPalette({ commands, onClose }: { commands: CommandAction[]; onClose: () => void }) {
+  const t = useStrings();
   return (
-    <Modal onClose={onClose} title="Commands">
+    <Modal onClose={onClose} title={t.commands.paletteTitle}>
       <div className="space-y-1">
         {commands.map((command) => {
           const Icon = command.icon;

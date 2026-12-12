@@ -7,6 +7,7 @@ import { useCallback } from "react";
 import { StickToBottom, useStickToBottomContext } from "use-stick-to-bottom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { strings } from "@/src/core/i18n/language";
 
 export type ConversationProps = ComponentProps<typeof StickToBottom>;
 
@@ -72,7 +73,7 @@ export const ConversationScrollButton = ({ className, ...props }: ConversationSc
   return (
     !isAtBottom && (
       <Button
-        aria-label="Scroll to bottom"
+        aria-label={strings().common.scrollToBottom}
         className={className}
         onClick={handleScrollToBottom}
         size="icon"

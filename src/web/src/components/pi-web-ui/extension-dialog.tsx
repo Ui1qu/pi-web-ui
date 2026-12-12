@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
+import { useStrings } from "../../core/i18n";
 import type { ExtensionDialog } from "../../core/types";
 import { Modal } from "./modal";
 
@@ -16,11 +17,12 @@ export function ExtensionDialogView({
   onCancel: () => void;
   onRespond: (response: Record<string, unknown>) => void;
 }) {
+  const t = useStrings();
   const [value, setValue] = useState(dialog.prefill || "");
 
   if (dialog.method === "notify") {
     return (
-      <Modal onClose={onCancel} title={dialog.title || dialog.notifyType || "Notification"}>
+      <Modal onClose={onCancel} title={dialog.title || dialog.notifyType || t.dialog.notification}>
         <p className="text-sm">{dialog.message}</p>
         <div className="mt-4 flex justify-end">
           <Button onClick={onCancel} type="button">
@@ -77,7 +79,7 @@ export function ExtensionDialogView({
             <Button onClick={onCancel} type="button" variant="outline">
               Cancel
             </Button>
-            <Button type="submit">Submit</Button>
+            <Button type="submit">{t.common.submit}</Button>
           </div>
         </form>
       )}
@@ -94,7 +96,7 @@ export function ExtensionDialogView({
             <Button onClick={onCancel} type="button" variant="outline">
               Cancel
             </Button>
-            <Button type="submit">Save</Button>
+            <Button type="submit">{t.common.save}</Button>
           </div>
         </form>
       )}

@@ -1,3 +1,4 @@
+import { strings } from "./i18n/language";
 import type { ChatItem } from "./types";
 
 type ToolItem = Extract<ChatItem, { kind: "tool" }>;
@@ -18,7 +19,7 @@ export function formatToolSummary(tool: ToolItem): string {
 }
 
 export function formatToolInvocationTitle(name: string | undefined): string {
-  if (!name) return "Tool";
+  if (!name) return strings().tools.tool;
   return name
     .replace(/[_-]+/g, " ")
     .trim()
@@ -47,8 +48,9 @@ function formatReadSummary(input: Record<string, unknown> | null): string {
   const limit = Number(input.limit ?? input.lines);
   const parts = [path ? compactPath(path) : ""];
   if (Number.isSafeInteger(offset) && offset > 0) {
-    if (Number.isSafeInteger(limit) && limit > 0) parts.push(`lines ${offset}–${offset + limit - 1}`);
-    else if (offset > 1) parts.push(`from line ${offset}`);
+    const t = strings();
+    if (Number.isSafeInteger(limit) && limit > 0) parts.push(t.tools.readLines(offset, offset + limit - 1));
+    else if (offset > 1) parts.push(t.tools.readFromLine(offset));
   }
   return parts.filter(Boolean).join(" · ");
 }
@@ -59,7 +61,7 @@ function formatBashSummary(input: Record<string, unknown> | null): string {
   const description = firstString(input, ["description"]);
   const timeout = input.timeout_ms ?? input.timeoutMs ?? input.timeout;
   const parts = [command ? truncate(command, 220) : "", description ? truncate(description, 80) : ""];
-  if (timeout !== undefined) parts.push(`timeout ${String(timeout)}`);
+  if (timeout !== undefined) parts.push(strings().tools.timeout(String(timeout)));
   return parts.filter(Boolean).join(" · ") || formatRecordSummary(input);
 }
 
@@ -86,7 +88,7 @@ function formatRecordSummary(input: Record<string, unknown>): string {
 function formatValue(value: unknown): string {
   if (typeof value === "string") return truncate(compactPath(value), 160);
   if (typeof value === "number" || typeof value === "boolean") return String(value);
-  if (Array.isArray(value)) return `[${value.length} items]`;
+  if (Array.isArray(value)) return strings().tools.itemCount(value.length);
   if (value && typeof value === "object") return "{...}";
   if (value === null) return "null";
   return "";

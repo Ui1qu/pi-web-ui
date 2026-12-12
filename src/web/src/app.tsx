@@ -2,6 +2,7 @@ import {
   ArchiveIcon,
   BarChart3Icon,
   DownloadIcon,
+  FolderTreeIcon,
   LoaderCircleIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
@@ -17,6 +18,7 @@ import {
   ExtensionDialogView,
   ModelPicker,
   RightPanel,
+  SessionPicker,
   SettingsPanel,
   UserMessageView,
 } from "./components/pi-web-ui";
@@ -29,12 +31,14 @@ import {
 } from "./components/pi-web-ui/transcript-quote";
 import { processPromptFiles } from "./core/chat-conversion";
 import { copyText, formatTokens, isEditableTarget } from "./core/format";
+import { useStrings } from "./core/i18n";
 import { PiClient } from "./core/pi-client";
 import { usePiWebUiStore } from "./core/store";
 import { dispatchPiEvent } from "./core/store/event-dispatch";
-import type { StateSyncPayload } from "./core/types";
+import type { FileMatch, RunCommandResult, SessionSummary, StateSyncPayload, UiCommand } from "./core/types";
 
 export function App() {
+  const t = useStrings();
   const items = usePiWebUiStore((state) => state.items);
   const connection = usePiWebUiStore((state) => state.connection);
   const chatStatus = usePiWebUiStore((state) => state.chatStatus);
@@ -52,6 +56,8 @@ export function App() {
   const autoCompaction = usePiWebUiStore((state) => state.autoCompaction);
   const authConfigured = usePiWebUiStore((state) => state.authConfigured);
   const authEnabled = usePiWebUiStore((state) => state.authEnabled);
+  const language = usePiWebUiStore((state) => state.language);
+  const setLanguage = usePiWebUiStore((state) => state.setLanguage);
   const dialog = usePiWebUiStore((state) => state.dialog);
   const gitStatus = usePiWebUiStore((state) => state.gitStatus);
   const gitLoading = usePiWebUiStore((state) => state.gitLoading);
@@ -68,6 +74,7 @@ export function App() {
   const clearConversationTimers = usePiWebUiStore((state) => state.clearConversationTimers);
   const clearWorkspaceTimers = usePiWebUiStore((state) => state.clearWorkspaceTimers);
   const compactSend = usePiWebUiStore((state) => state.send);
+  const openFiles = usePiWebUiStore((state) => state.openFiles);
   const openGitDiff = usePiWebUiStore((state) => state.openGitDiff);
   const refreshAuthState = usePiWebUiStore((state) => state.refreshAuthState);
   const refreshRightPanelTab = usePiWebUiStore((state) => state.refreshRightPanelTab);
@@ -109,6 +116,8 @@ export function App() {
   const [modelSearch, setModelSearch] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
+  const [commands, setCommands] = useState<UiCommand[]>([]);
+  const [sessions, setSessions] = useState<SessionSummary[] | null>(null);
 
   const resolvedTheme = themeMode === "system" ? (systemDark ? "dark" : "light") : themeMode;
 
@@ -127,7 +136,7 @@ export function App() {
   }, [lightPalette, resolvedTheme, themeMode]);
 
   useEffect(() => {
-    document.title = sessionName || "Pi Web UI";
+    document.title = sessionName || t.app.title;
   }, [sessionName]);
 
   useEffect(() => {
@@ -180,7 +189,7 @@ export function App() {
       const trimmed = formatQuotedPrompt(text, quotes);
       const images = await processPromptFiles(files);
       if (!trimmed && images.length === 0) return;
-      if (usePiWebUiStore.getState().loadingTreeEntryId) throw new Error("Wait for the current operation to finish");
+      if (usePiWebUiStore.getState().loadingTreeEntryId) throw new Error(t.app.waitForOperation);
 
       await sendPrompt({
         message: trimmed || "(see attached image)",
@@ -214,16 +223,16 @@ export function App() {
     try {
       await compactSend("compact");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Compaction failed");
+      setError(err instanceof Error ? err.message : t.app.compactionFailed);
     }
   }, [compactSend, setError]);
 
   const exportHtml = useCallback(async () => {
     try {
       const result = (await compactSend("export_html")) as { path?: string } | undefined;
-      if (result?.path) addSystemMessage(`Exported: ${result.path}`, "success");
+      if (result?.path) addSystemMessage(t.app.exported(result.path), "success");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Export failed");
+      setError(err instanceof Error ? err.message : t.errors.exportFailed);
     }
   }, [addSystemMessage, compactSend, setError]);
 
@@ -238,18 +247,98 @@ export function App() {
       };
       addSystemMessage(
         [
-          "Session stats",
-          `Messages: ${stats.totalMessages} (${stats.userMessages} user, ${stats.assistantMessages} assistant)`,
-          `Tool calls: ${stats.toolCalls}`,
-          stats.tokens ? `Context: ~${formatTokens(stats.tokens.input || stats.tokens.total || 0)} tokens` : "",
+          t.app.statsTitle,
+          t.app.statsMessages(stats.totalMessages ?? 0, stats.userMessages ?? 0, stats.assistantMessages ?? 0),
+          t.app.statsToolCalls(stats.toolCalls ?? 0),
+          stats.tokens ? t.app.statsContext(formatTokens(stats.tokens.input || stats.tokens.total || 0)) : "",
         ]
           .filter(Boolean)
           .join("\n"),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Stats failed");
+      setError(err instanceof Error ? err.message : t.errors.statsFailed);
     }
   }, [addSystemMessage, compactSend, setError]);
+
+  // Slash command catalog: built-ins plus extension commands, templates, and skills.
+  useEffect(() => {
+    if (connection !== "connected") return;
+    let cancelled = false;
+    void compactSend("get_commands")
+      .then((result) => {
+        const list = (result as { commands?: UiCommand[] } | undefined)?.commands;
+        if (!cancelled && list) setCommands(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [compactSend, connection]);
+
+  const searchFiles = useCallback(
+    async (query: string) => {
+      try {
+        const result = (await compactSend("search_files", { query })) as { files?: FileMatch[] } | undefined;
+        return result?.files ?? [];
+      } catch {
+        return [];
+      }
+    },
+    [compactSend],
+  );
+
+  const runComposerCommand = useCallback(
+    async (name: string, args: string) => {
+      try {
+        const result = (await compactSend("run_command", { name, args })) as RunCommandResult | undefined;
+        if (!result) return;
+        if (result.code === "terminal-only") {
+          addSystemMessage(t.composer.terminalOnly(name), "error");
+          return;
+        }
+        if (result.action === "open-model-picker") {
+          await openModelPicker();
+          return;
+        }
+        if (result.action === "open-settings") {
+          await openSettings();
+          return;
+        }
+        if (result.action === "open-session-picker") {
+          setSessions(result.sessions ?? []);
+          return;
+        }
+        if (result.action === "copy") {
+          if (result.text) await copyText(result.text);
+          addSystemMessage(result.message ?? t.app.copied, "success");
+          return;
+        }
+        if (result.message) addSystemMessage(result.message, result.handled === false ? "error" : "info");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.errors.commandFailed);
+      }
+    },
+    [addSystemMessage, compactSend, openModelPicker, openSettings, setError],
+  );
+
+  const resumeSession = useCallback(
+    async (session: SessionSummary) => {
+      setSessions(null);
+      if (session.current) {
+        addSystemMessage(t.app.sessionAlreadyOpen, "info");
+        return;
+      }
+      try {
+        const result = (await compactSend("run_command", { name: "resume", args: session.path })) as
+          | RunCommandResult
+          | undefined;
+        if (result?.message) addSystemMessage(result.message, result.handled === false ? "error" : "info");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t.errors.switchFailed);
+      }
+    },
+    [addSystemMessage, compactSend, setError],
+  );
 
   useEffect(() => {
     if (!dialog?.timeout) return;
@@ -260,7 +349,7 @@ export function App() {
   const editMessage = useCallback(
     async (entryId: string, message: string) => {
       if (usePiWebUiStore.getState().loadingTreeEntryId || usePiWebUiStore.getState().chatStatus !== "ready") {
-        throw new Error("Wait for the current operation to finish");
+        throw new Error(t.app.waitForOperation);
       }
       const original = usePiWebUiStore
         .getState()
@@ -269,7 +358,7 @@ export function App() {
       setLoadingTreeEntryId(entryId);
       try {
         const result = (await compactSend("navigate_tree", { entryId })) as { cancelled?: boolean };
-        if (result?.cancelled) throw new Error("Navigation cancelled");
+        if (result?.cancelled) throw new Error(t.app.navigationCancelled);
         const sync = await compactSend("sync_request");
         usePiWebUiStore.getState().applyStateSync(sync as StateSyncPayload);
         await sendPrompt({ message, images });
@@ -293,19 +382,20 @@ export function App() {
         if (commandOpen) setCommandOpen(false);
         else if (modelOpen) setModelOpen(false);
         else if (settingsOpen) setSettingsOpen(false);
+        else if (sessions) setSessions(null);
         else if (chatStatus === "streaming") abort();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [abort, chatStatus, commandOpen, modelOpen, settingsOpen]);
+  }, [abort, chatStatus, commandOpen, modelOpen, sessions, settingsOpen]);
 
   const selectThinking = async (level: string) => {
     try {
       await compactSend("set_thinking_level", { level });
       setThinkingLevel(level);
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to change thinking level");
+      setError(error instanceof Error ? error.message : t.errors.thinkingFailed);
     }
   };
 
@@ -316,26 +406,32 @@ export function App() {
 
   const commandActions = [
     {
-      label: "Compact",
-      desc: "Compact context to save tokens",
+      label: t.commands.compactLabel,
+      desc: t.commands.compactDesc,
       icon: ArchiveIcon,
       action: compactContext,
     },
     {
-      label: "Export HTML",
-      desc: "Export current session as HTML",
+      label: t.commands.filesLabel,
+      desc: t.commands.filesDesc,
+      icon: FolderTreeIcon,
+      action: () => void openFiles(),
+    },
+    {
+      label: t.commands.exportLabel,
+      desc: t.commands.exportDesc,
       icon: DownloadIcon,
       action: exportHtml,
     },
     {
-      label: "Session Stats",
-      desc: "Show message and tool call counts",
+      label: t.commands.statsLabel,
+      desc: t.commands.statsDesc,
       icon: BarChart3Icon,
       action: showSessionStats,
     },
     {
-      label: "Expand All Tools",
-      desc: "Open every tool card",
+      label: t.commands.expandToolsLabel,
+      desc: t.commands.expandToolsDesc,
       icon: PanelLeftOpenIcon,
       action: () => {
         toggleAllTools(true);
@@ -343,8 +439,8 @@ export function App() {
       },
     },
     {
-      label: "Collapse All Tools",
-      desc: "Close every tool card",
+      label: t.commands.collapseToolsLabel,
+      desc: t.commands.collapseToolsDesc,
       icon: PanelLeftCloseIcon,
       action: () => {
         toggleAllTools(false);
@@ -355,14 +451,15 @@ export function App() {
 
   return (
     <TooltipProvider>
-      <main className="flex h-full min-h-0 flex-col bg-background text-foreground">
+      <main className="flex h-full min-h-0 flex-col bg-background text-foreground" key={language}>
         <AppHeader
           connection={connection}
           gitStatus={gitStatus}
           gitLoading={gitLoading}
+          onOpenFiles={() => void openFiles()}
           onOpenGitDiff={openGitDiff}
           onOpenSettings={openSettings}
-          onToggleRightPanel={() => (rightPanelTabs.length ? toggleRightPanelVisible() : void openGitDiff())}
+          onToggleRightPanel={() => (rightPanelTabs.length ? toggleRightPanelVisible() : void openFiles())}
           rightPanelOpen={rightPanelOpen}
           isViewingOtherSession={false}
           modelLabel={modelLabel}
@@ -383,9 +480,9 @@ export function App() {
                 <ConversationContent className="mx-auto w-full max-w-3xl gap-3 px-4 py-6">
                   {items.length === 0 ? (
                     <ConversationEmptyState
-                      description="Connect to the running Pi session and send a message."
+                      description={t.app.emptyDescription}
                       icon={<img alt="" className="size-16" height={64} src="/logo.svg" width={64} />}
-                      title="Pi Web UI"
+                      title={t.app.title}
                     />
                   ) : (
                     transcriptSections.map((section, index) => {
@@ -462,12 +559,12 @@ export function App() {
                 role="status"
               >
                 <LoaderCircleIcon aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
-                Compacting context…
+                {t.app.compactionRunning}
               </div>
             )}
             {compaction && compaction.status !== "running" && (
               <div className="mx-auto w-full max-w-3xl px-4 py-2 text-destructive text-sm" role="alert">
-                {compaction.status === "cancelled" ? "Compaction cancelled" : compaction.message || "Compaction failed"}
+                {compaction.status === "cancelled" ? t.app.compactionCancelled : compaction.message || t.app.compactionFailed}
               </div>
             )}
 
@@ -483,6 +580,9 @@ export function App() {
               onAbort={abort}
               onSubmit={submitMessage}
               onValueChange={setDraftText}
+              commands={commands}
+              onRunCommand={runComposerCommand}
+              onSearchFiles={searchFiles}
               value={draftText}
               viewingHistory={false}
             />
@@ -518,10 +618,12 @@ export function App() {
         {settingsOpen && (
           <SettingsPanel
             authConfigured={authConfigured}
+            language={language}
             authEnabled={authEnabled}
             autoCompaction={autoCompaction}
             onClose={() => setSettingsOpen(false)}
             onRenameSession={renameActiveSession}
+            onSetLanguage={setLanguage}
             onSetAutoCompaction={setAutoCompactionRemote}
             lightPalette={lightPalette}
             onSetLightPalette={setLightPalette}
@@ -534,6 +636,13 @@ export function App() {
             setShowThinking={setShowThinking}
             themeMode={themeMode}
             thinkingLevel={thinkingLevel}
+          />
+        )}
+        {sessions && (
+          <SessionPicker
+            sessions={sessions}
+            onClose={() => setSessions(null)}
+            onSelect={(session) => void resumeSession(session)}
           />
         )}
         {commandOpen && <CommandPalette commands={commandActions} onClose={() => setCommandOpen(false)} />}
