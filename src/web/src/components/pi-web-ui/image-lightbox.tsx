@@ -23,7 +23,32 @@ const MAX_SCALE = 8;
 const SCALE_STEP = 1.4;
 const ROTATE_STEP = 90;
 
+/** One picture's transform: zoom, rotation and how far it was dragged. */
+type View = { scale: number; rotation: number; x: number; y: number };
+
+const IDENTITY_VIEW: View = { scale: 1, rotation: 0, x: 0, y: 0 };
+
 const clampScale = (scale: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale));
+
+/**
+ * applyZoom scales around a point (viewport coordinates) so the pixels under the
+ * cursor stay put, which is what makes wheel zooming feel anchored. Without a
+ * point the picture grows from its centre, as the toolbar buttons do.
+ */
+function applyZoom(view: View, factor: number, point?: { x: number; y: number }): View {
+  const scale = clampScale(view.scale * factor);
+  if (scale === view.scale) return view;
+  if (!point) return { ...view, scale };
+  const centreX = point.x - window.innerWidth / 2;
+  const centreY = point.y - window.innerHeight / 2;
+  const ratio = scale / view.scale;
+  return {
+    scale,
+    rotation: view.rotation,
+    x: centreX - (centreX - view.x) * ratio,
+    y: centreY - (centreY - view.y) * ratio,
+  };
+}
 
 /** file name for the download link: the alt text, or the URL's last segment. */
 function downloadName(image: ViewerImage): string {
@@ -55,16 +80,11 @@ export function ImageLightbox({
   const total = images.length;
   const safeIndex = Math.min(Math.max(index, 0), Math.max(total - 1, 0));
   const image = images[safeIndex];
-  const [scale, setScale] = useState(1);
-  const [rotation, setRotation] = useState(0);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
+  const [view, setView] = useState<View>(IDENTITY_VIEW);
+  const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
   const drag = useRef<{ pointer: number; x: number; y: number; startX: number; startY: number } | null>(null);
 
-  const reset = useCallback(() => {
-    setScale(1);
-    setRotation(0);
-    setOffset({ x: 0, y: 0 });
-  }, []);
+  const reset = useCallback(() => setView(IDENTITY_VIEW), []);
 
   // Moving to another picture starts from a clean transform; keeping the zoom of
   // the previous picture would show the next one cropped for no reason.
@@ -72,7 +92,7 @@ export function ImageLightbox({
   useEffect(reset, [safeIndex, reset]);
 
   useEffect(() => {
-    const zoom = (factor: number) => setScale((current) => clampScale(current * factor));
+    const zoom = (factor: number) => setView((current) => applyZoom(current, factor));
     const step = (delta: number) => {
       if (total < 2) return;
       onIndexChange((safeIndex + delta + total) % total);
@@ -117,24 +137,39 @@ export function ImageLightbox({
     };
   }, [onClose, onIndexChange, reset, safeIndex, total]);
 
+  // The wheel listener has to be non-passive, otherwise preventDefault cannot
+  // stop the page from scrolling behind the viewer.
+  useEffect(() => {
+    if (!overlay) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      // Trackpad pinches arrive as ctrl+wheel with much smaller deltas.
+      const factor = Math.exp(-event.deltaY / (event.ctrlKey ? 250 : 600));
+      setView((current) => applyZoom(current, factor, { x: event.clientX, y: event.clientY }));
+    };
+    overlay.addEventListener("wheel", onWheel, { passive: false });
+    return () => overlay.removeEventListener("wheel", onWheel);
+  }, [overlay]);
+
   if (!image) return null;
 
   const step = (delta: number) => onIndexChange((safeIndex + delta + total) % total);
-  const zoomBy = (factor: number) => setScale((current) => clampScale(current * factor));
-  const zoomed = scale !== 1 || rotation !== 0 || offset.x !== 0 || offset.y !== 0;
+  const zoomBy = (factor: number) => setView((current) => applyZoom(current, factor));
+  const zoomed = view.scale !== 1 || view.rotation !== 0 || view.x !== 0 || view.y !== 0;
 
   const onPointerDown = (event: React.PointerEvent<HTMLImageElement>) => {
     if (event.button !== 0) return;
-    drag.current = { pointer: event.pointerId, x: offset.x, y: offset.y, startX: event.clientX, startY: event.clientY };
+    drag.current = { pointer: event.pointerId, x: view.x, y: view.y, startX: event.clientX, startY: event.clientY };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
   const onPointerMove = (event: React.PointerEvent<HTMLImageElement>) => {
     const current = drag.current;
     if (!current || current.pointer !== event.pointerId) return;
-    setOffset({
+    setView((state) => ({
+      ...state,
       x: current.x + event.clientX - current.startX,
       y: current.y + event.clientY - current.startY,
-    });
+    }));
   };
   const endDrag = (event: React.PointerEvent<HTMLImageElement>) => {
     if (drag.current?.pointer !== event.pointerId) return;
@@ -150,6 +185,7 @@ export function ImageLightbox({
       aria-label={t.viewer}
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-black/45 p-6"
+      ref={setOverlay}
       role="dialog"
     >
       <div aria-hidden="true" className="absolute inset-0 cursor-zoom-out" onMouseDown={onClose} />
@@ -163,7 +199,7 @@ export function ImageLightbox({
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         src={image.src}
-        style={{ transform: `translate(${offset.x}px, ${offset.y}px) rotate(${rotation}deg) scale(${scale})` }}
+        style={{ transform: `translate(${view.x}px, ${view.y}px) rotate(${view.rotation}deg) scale(${view.scale})` }}
       />
       {total > 1 && (
         <>
@@ -203,7 +239,7 @@ export function ImageLightbox({
         <button
           aria-label={t.rotateLeft}
           className={tool}
-          onClick={() => setRotation((value) => value - ROTATE_STEP)}
+          onClick={() => setView((state) => ({ ...state, rotation: state.rotation - ROTATE_STEP }))}
           title={t.rotateLeft}
           type="button"
         >
@@ -212,7 +248,7 @@ export function ImageLightbox({
         <button
           aria-label={t.rotateRight}
           className={tool}
-          onClick={() => setRotation((value) => value + ROTATE_STEP)}
+          onClick={() => setView((state) => ({ ...state, rotation: state.rotation + ROTATE_STEP }))}
           title={t.rotateRight}
           type="button"
         >
@@ -221,7 +257,7 @@ export function ImageLightbox({
         <button
           aria-label={t.zoomOut}
           className={tool}
-          disabled={scale <= MIN_SCALE}
+          disabled={view.scale <= MIN_SCALE}
           onClick={() => zoomBy(1 / SCALE_STEP)}
           title={t.zoomOut}
           type="button"
@@ -231,7 +267,7 @@ export function ImageLightbox({
         <button
           aria-label={t.zoomIn}
           className={tool}
-          disabled={scale >= MAX_SCALE}
+          disabled={view.scale >= MAX_SCALE}
           onClick={() => zoomBy(SCALE_STEP)}
           title={t.zoomIn}
           type="button"
