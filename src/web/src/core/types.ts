@@ -17,6 +17,8 @@ export type PromptImage = {
 export type PromptCommand = {
   message: string;
   images?: PromptImage[];
+  /** Workspace-relative paths of files the composer uploaded for this turn. */
+  workspaceFiles?: string[];
 };
 
 export type ChatItem =

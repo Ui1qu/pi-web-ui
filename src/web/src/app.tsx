@@ -29,13 +29,13 @@ import {
   type TranscriptQuote,
   TranscriptQuoteAction,
 } from "./components/pi-web-ui/transcript-quote";
-import { processPromptFiles } from "./core/chat-conversion";
 import { copyText, formatTokens, isEditableTarget } from "./core/format";
 import { useStrings } from "./core/i18n";
 import { PiClient } from "./core/pi-client";
 import { usePiWebUiStore } from "./core/store";
 import { dispatchPiEvent } from "./core/store/event-dispatch";
 import type { FileMatch, RunCommandResult, SessionSummary, StateSyncPayload, UiCommand } from "./core/types";
+import { whenWorkspaceUploaded } from "./core/workspace-upload";
 
 export function App() {
   const t = useStrings();
@@ -187,18 +187,27 @@ export function App() {
   const submitMessage = useCallback(
     async ({ text, files }: { text: string; files?: unknown[] }) => {
       const trimmed = formatQuotedPrompt(text, quotes);
-      const images = await processPromptFiles(files);
-      if (!trimmed && images.length === 0) return;
+      // Attachments are already in the workspace: the prompt only carries their
+      // paths. The server turns pictures into image content and mentions the
+      // other files, so the agent reads them with its own tools.
+      const paths = await Promise.all(
+        (files ?? []).map(async (file) => {
+          const id = (file as { id?: string }).id;
+          if (!id) return null;
+          return (await whenWorkspaceUploaded(id)).path;
+        }),
+      ).then((found) => found.filter((path): path is string => Boolean(path)));
+      if (!trimmed && paths.length === 0) return;
       if (usePiWebUiStore.getState().loadingTreeEntryId) throw new Error(t.app.waitForOperation);
 
       await sendPrompt({
-        message: trimmed || "(see attached image)",
-        images: images.length ? images : undefined,
+        message: trimmed || t.composer.attachmentsOnly,
+        workspaceFiles: paths.length ? paths : undefined,
       });
       setDraftText((current) => (current === text ? "" : current));
       setQuotes((current) => current.filter((quote) => !quotes.some((sent) => sent.id === quote.id)));
     },
-    [sendPrompt, quotes, t.app.waitForOperation],
+    [sendPrompt, quotes, t.app.waitForOperation, t.composer.attachmentsOnly],
   );
 
   const openModelPicker = useCallback(async () => {

@@ -9,6 +9,7 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { useStrings } from "../../core/i18n";
 import type { ChatSubmitStatus, ConnectionState, FileMatch, UiCommand } from "../../core/types";
+import { WORKSPACE_UPLOAD_ACCEPT } from "../../core/workspace-upload";
 import { ComposerMenu, type ComposerMenuItem } from "./composer-menu";
 import { ComposerStats } from "./composer-stats";
 import { PromptAttachmentButton, PromptAttachmentPreview } from "./prompt-attachments";
@@ -287,7 +288,7 @@ export function ChatInput({
             />
           )}
           <PromptInput
-            accept="image/*"
+            accept={WORKSPACE_UPLOAD_ACCEPT}
             className="rounded-2xl border bg-card shadow-sm"
             globalDrop={!disabled}
             multiple

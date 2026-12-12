@@ -181,6 +181,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       await get().send("prompt", {
         message: command.message,
         ...(command.images?.length && { images: command.images }),
+        ...(command.workspaceFiles?.length && { workspace_files: command.workspaceFiles }),
       });
     } catch (error) {
       set((state) => ({

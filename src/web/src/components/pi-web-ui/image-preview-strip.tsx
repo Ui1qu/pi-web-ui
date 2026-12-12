@@ -1,7 +1,8 @@
 import { XIcon } from "lucide-react";
+import { useState } from "react";
 
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { PromptImage } from "../../core/types";
+import { ImageLightbox } from "./image-lightbox";
 
 export function ImagePreviewStrip({
   images,
@@ -12,12 +13,18 @@ export function ImagePreviewStrip({
   onRemove?: (index: number) => void;
   readonly?: boolean;
 }) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+
   if (!images?.length) return null;
+
+  const viewer = images.map((image, index) => ({
+    src: `data:${image.mimeType};base64,${image.data}`,
+    alt: `Image ${index + 1}`,
+  }));
 
   return (
     <div className="mb-2 flex flex-wrap gap-2">
-      {images.map((image, index) => {
-        const src = `data:${image.mimeType};base64,${image.data}`;
+      {viewer.map((picture, index) => {
         const label = `Image ${index + 1}`;
         return (
           <div
@@ -25,24 +32,14 @@ export function ImagePreviewStrip({
             // biome-ignore lint/suspicious/noArrayIndexKey: attachments are an ordered list and may contain the same image more than once
             key={index}
           >
-            <Dialog>
-              <DialogTrigger asChild>
-                <button
-                  aria-label={`View ${label.toLowerCase()}`}
-                  className="size-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
-                  type="button"
-                >
-                  <img alt={label} className="size-full rounded-md object-contain" loading="lazy" src={src} />
-                </button>
-              </DialogTrigger>
-              <DialogContent
-                aria-describedby={undefined}
-                className="w-max max-w-[min(64rem,calc(100%_-_2rem))] grid-cols-1 gap-0 p-3 pt-10 sm:max-w-[min(64rem,calc(100%_-_2rem))]"
-              >
-                <DialogTitle className="sr-only">{label}</DialogTitle>
-                <img alt={label} className="max-h-[calc(100dvh-6rem)] max-w-full object-contain" src={src} />
-              </DialogContent>
-            </Dialog>
+            <button
+              aria-label={`View ${label.toLowerCase()}`}
+              className="size-full cursor-zoom-in rounded-md focus-visible:outline-2 focus-visible:outline-offset-2"
+              onClick={() => setViewerIndex(index)}
+              type="button"
+            >
+              <img alt={label} className="size-full rounded-md object-contain" loading="lazy" src={picture.src} />
+            </button>
             {!readonly && (
               <button
                 aria-label={`Remove ${label.toLowerCase()}`}
@@ -56,6 +53,14 @@ export function ImagePreviewStrip({
           </div>
         );
       })}
+      {viewerIndex !== null && (
+        <ImageLightbox
+          images={viewer}
+          index={viewerIndex}
+          onClose={() => setViewerIndex(null)}
+          onIndexChange={setViewerIndex}
+        />
+      )}
     </div>
   );
 }
