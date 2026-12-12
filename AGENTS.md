@@ -2,21 +2,26 @@
 
 ## 分支约定
 
+`dev` 是主开发分支，所有提交都落在 `dev`。不在 `main` 上提交。
+
+`main` 只用于跟随上游（`kkkiio/pi-web-ui`），保持只读：只用
+`git merge --ff-only upstream/main` 快进，不产生本地提交。
+
 ### 功能分支命名
 
-`<type>/<短横线小写描述>`，`type` 取 `feat` / `fix` / `refactor` / `chore` / `docs`，例如：
+需要隔离时从 `dev` 拆出的临时分支用 `<type>/<短横线小写描述>`，`type` 取
+`feat` / `fix` / `refactor` / `chore` / `docs`，例如：
 
 - `feat/user-profile`
 - `fix/login-timeout`
 - `refactor/api-client`
 
-创建：`git checkout -b feat/<描述> main`
+创建：`git checkout -b feat/<描述> dev`
 
 ### 合并行为
 
-- 合并分支一律带 `--no-ff`，保留合并节点：`git merge --no-ff -m "merge: <描述> into main" <branch>`
+- 合回 `dev` 一律带 `--no-ff`，保留合并节点：`git merge --no-ff -m "merge: <描述> into dev" <branch>`
 - 拉取只用快进，不产生合并节点：`git pull --ff-only`
-
 
 ## Project Structure Guide
 
