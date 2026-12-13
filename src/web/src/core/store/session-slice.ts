@@ -177,6 +177,22 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       throw error;
     }
     set({ chatStatus: "submitted", error: null });
+    // Pi only echoes the user message after its process starts. Show the
+    // queued prompt now; the real message_start or sync replaces this row.
+    set((state) => ({
+      items: [
+        ...state.items,
+        {
+          kind: "message",
+          id: nextId("user"),
+          role: "user",
+          text: command.message,
+          images: command.images,
+          timestamp: Date.now(),
+          optimistic: true,
+        },
+      ],
+    }));
     try {
       await get().send("prompt", {
         message: command.message,
@@ -186,6 +202,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
     } catch (error) {
       set((state) => ({
         chatStatus: state.chatStatus === "submitted" ? "error" : state.chatStatus,
+        items: state.items.filter((item) => !(item.kind === "message" && item.optimistic)),
         error: error instanceof Error ? error.message : strings().errors.promptFailed,
       }));
       throw error;
@@ -262,7 +279,10 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       const { id = nextId("user"), timestamp } = event.message;
       if (!text && images.length === 0) return;
       set((state) => ({
-        items: [...state.items, { kind: "message", id, role: "user", text, images, timestamp }],
+        items: [
+          ...state.items.filter((item) => !(item.kind === "message" && item.optimistic)),
+          { kind: "message", id, role: "user", text, images, timestamp },
+        ],
       }));
     }
   },

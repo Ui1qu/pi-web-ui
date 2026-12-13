@@ -34,6 +34,8 @@ export type ChatItem =
       timestamp?: number;
       cost?: number;
       images?: PromptImage[];
+      /** Shown immediately after send, before Pi echoes the queued user turn. */
+      optimistic?: boolean;
       /** Session entry tree node ID, used for inline editing via navigate_tree. */
       entryId?: string;
       relatedEntryIds?: string[];
