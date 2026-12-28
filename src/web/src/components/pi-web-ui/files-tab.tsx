@@ -14,7 +14,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { isImagePath, workspaceFileUrl } from "../../core/file-url";
+import { isImagePath, isTextPreviewPath, workspaceFileUrl } from "../../core/file-url";
 import { useStrings } from "../../core/i18n";
 import { openLensFile } from "../../core/lens-client";
 import { usePiWebUiStore } from "../../core/store";
@@ -53,6 +53,7 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
   const openImageFile = usePiWebUiStore((state) => state.openImageFile);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<SearchState>(IDLE_SEARCH);
+  const [notice, setNotice] = useState("");
 
   const trimmed = query.trim();
   const rows = useMemo(() => buildRows(tab), [tab]);
@@ -82,8 +83,17 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
   }, [trimmed, send, connection]);
 
   const openFile = (path: string, size?: number | null) => {
-    if (isImagePath(path)) openImageFile(path, size ?? null);
-    else void openLensFile({ path, first: 1, last: 1 }, { knownPath: path });
+    if (isImagePath(path)) {
+      setNotice("");
+      openImageFile(path, size ?? null);
+      return;
+    }
+    if (!isTextPreviewPath(path)) {
+      setNotice(t.files.notTextPreview);
+      return;
+    }
+    setNotice("");
+    void openLensFile({ path, first: 1, last: 1 }, { knownPath: path });
   };
 
   const absolutePath = (relative: string) => (tab.root ? `${tab.root}/${relative}` : relative);
@@ -138,6 +148,11 @@ export default function FilesTab({ tab }: { tab: FilesPanelTab }) {
             ))}
           </div>
         </div>
+        {notice ? (
+          <p className="text-muted-foreground text-xs" role="status">
+            {notice}
+          </p>
+        ) : null}
         <div className="relative">
           <SearchIcon
             aria-hidden="true"

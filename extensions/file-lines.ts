@@ -16,6 +16,15 @@ const roots = new Map<string, { expires: number; result: Promise<string> }>();
 const indexes = new Map<string, { expires: number; result: Promise<Map<string, string[]>> }>();
 const checkpoints = new Map<string, { version: string; line: number; offset: number }[]>();
 
+const isBinaryContent = (buffer: Buffer): boolean => {
+  if (buffer.includes(0)) return true;
+  let control = 0;
+  for (const byte of buffer) {
+    if (byte < 0x20 && byte !== 0x09 && byte !== 0x0a && byte !== 0x0d && byte !== 0x0c && byte !== 0x08) control++;
+  }
+  return buffer.length >= 64 && control * 100 > buffer.length;
+};
+
 /**
  * Read a regular UTF-8 file from a Git session, either in full or as a line range.
  * Bare filenames resolve against tracked and unignored files and can return multiple matches.
@@ -144,10 +153,10 @@ export async function readFileLines(cwd: string, params: Record<string, unknown>
       }
       let source: string;
       try {
-        if (buffer.includes(0)) throw new Error("Binary file");
+        if (isBinaryContent(buffer)) throw new Error("File is not text");
         source = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
       } catch {
-        throw new Error("File is not UTF-8 text");
+        throw new Error("File is not a text file");
       }
       const lines = source ? source.split(/\r?\n/, FILE_LINES + 2) : [];
       if (lines.at(-1) === "") lines.pop();
@@ -187,7 +196,7 @@ export async function readFileLines(cwd: string, params: Record<string, unknown>
             .decode(lineBytes.subarray(0, kept), { stream: truncated })
             .replace(/\r$/, "");
         } catch {
-          throw new Error("File is not UTF-8 text");
+          throw new Error("File is not a text file");
         }
         pageFull = bytes + kept > PAGE_BYTES;
         if (!pageFull) {
@@ -205,7 +214,8 @@ export async function readFileLines(cwd: string, params: Record<string, unknown>
       if (performance.now() > deadline) throw new Error("File preview took too long. Try again.");
       const { bytesRead } = await file.read(chunk, 0, Math.min(chunk.length, info.size - offset), offset);
       if (!bytesRead) break;
-      if (chunk.subarray(0, bytesRead).includes(0)) throw new Error("File is not UTF-8 text");
+      const slice = chunk.subarray(0, bytesRead);
+      if (slice.includes(0)) throw new Error("File is not a text file");
       let cursor = 0;
       while (cursor < bytesRead && line <= through) {
         const newline = chunk.indexOf(10, cursor);

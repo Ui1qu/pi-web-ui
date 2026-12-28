@@ -195,6 +195,7 @@ export const en = {
     download: (name: string) => `Download ${name}`,
     readFailed: "Failed to read directory",
     unexpectedListing: "Unexpected directory listing",
+    notTextPreview: "This file is not a text file and cannot be previewed. Download it to view.",
   },
   image: {
     cannotDisplay: "This image cannot be displayed",
@@ -551,6 +552,7 @@ export const zh: Strings = {
     download: (name: string) => `下载 ${name}`,
     readFailed: "读取目录失败",
     unexpectedListing: "目录列表格式异常",
+    notTextPreview: "该文件不是文本文件，无法预览，请下载后查看。",
   },
   image: {
     cannotDisplay: "无法显示该图片",

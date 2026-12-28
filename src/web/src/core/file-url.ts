@@ -1,5 +1,65 @@
 const IMAGE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".avif", ".ico"]);
 
+// 常见二进制/媒体扩展名：文件浏览器里点击时不做文本预览，图片仍走图片查看器。
+const BINARY_EXTENSIONS = new Set([
+  ".mp4",
+  ".m4v",
+  ".mov",
+  ".webm",
+  ".mkv",
+  ".avi",
+  ".wmv",
+  ".flv",
+  ".mpg",
+  ".mpeg",
+  ".mp3",
+  ".wav",
+  ".ogg",
+  ".oga",
+  ".flac",
+  ".m4a",
+  ".aac",
+  ".opus",
+  ".wma",
+  ".pdf",
+  ".doc",
+  ".docx",
+  ".xls",
+  ".xlsx",
+  ".ppt",
+  ".pptx",
+  ".odt",
+  ".ods",
+  ".odp",
+  ".zip",
+  ".rar",
+  ".7z",
+  ".tar",
+  ".gz",
+  ".tgz",
+  ".bz2",
+  ".xz",
+  ".zst",
+  ".exe",
+  ".dll",
+  ".so",
+  ".dylib",
+  ".bin",
+  ".dat",
+  ".class",
+  ".jar",
+  ".war",
+  ".wasm",
+  ".woff",
+  ".woff2",
+  ".ttf",
+  ".otf",
+  ".eot",
+  ".db",
+  ".sqlite",
+  ".sqlite3",
+]);
+
 const extensionOf = (path: string) => {
   const name = path.slice(path.lastIndexOf("/") + 1);
   const dot = name.lastIndexOf(".");
@@ -9,6 +69,12 @@ const extensionOf = (path: string) => {
 /** True when the browser can preview the file inline as an image. */
 export function isImagePath(path: string): boolean {
   return IMAGE_EXTENSIONS.has(extensionOf(path));
+}
+
+/** False for known binary/media files that cannot be previewed as text. */
+export function isTextPreviewPath(path: string): boolean {
+  const extension = extensionOf(path);
+  return !extension || !BINARY_EXTENSIONS.has(extension);
 }
 
 /**
