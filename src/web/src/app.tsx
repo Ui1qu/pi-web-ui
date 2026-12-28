@@ -163,7 +163,6 @@ export function App() {
         void usePiWebUiStore.getState().requestConversationSync();
         usePiWebUiStore.getState().requestGitStatusRefresh();
       },
-      onPromptResponse: () => usePiWebUiStore.getState().markPromptReady(),
     });
     setClient(client);
     client.connect();
@@ -175,6 +174,18 @@ export function App() {
       clearWorkspaceTimers();
     };
   }, [clearConversationTimers, clearWorkspaceTimers, setClient, setConnection, setError]);
+
+  useEffect(() => {
+    if (window.parent === window) return;
+    try {
+      window.parent.postMessage(
+        { source: "singo-pi-webui", type: "ws-state", state: connection },
+        window.location.origin,
+      );
+    } catch {
+      return;
+    }
+  }, [connection]);
 
   useEffect(() => {
     const onVisibility = () => {

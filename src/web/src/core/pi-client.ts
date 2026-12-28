@@ -7,7 +7,6 @@ type PiClientOptions = {
   onError: (message: string) => void;
   onEvent: (event: WsEvent) => void;
   onOpen: () => void;
-  onPromptResponse: () => void;
 };
 
 type PendingRequest = {
@@ -53,7 +52,6 @@ export class PiClient {
           this.pendingRequests.delete(data.id);
           if (data.ok) {
             pending.resolve(data.result);
-            if (pending.method === "prompt") this.options.onPromptResponse();
           } else {
             pending.reject(new Error(data.error || strings().errors.requestFailed));
           }

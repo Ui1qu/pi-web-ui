@@ -7,6 +7,20 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.json" />
     <meta name="theme-color" content="#09090b" />
+    <script>
+      (function () {
+        var theme = new URL(window.location.href).searchParams.get("theme");
+        if (theme !== "light" && theme !== "dark") return;
+        var root = document.documentElement;
+        root.classList.toggle("dark", theme === "dark");
+        root.style.colorScheme = theme;
+        try {
+          window.localStorage.setItem("pi-web-ui-theme-mode", theme);
+        } catch {
+          return;
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

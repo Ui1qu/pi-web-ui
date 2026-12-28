@@ -24,6 +24,12 @@ let sessionFile: string | undefined;
 let streamingHasToolCall = false;
 let pendingMessage: SessionSlice["streamingMessage"] = null;
 let frame: number | null = null;
+let promptTimeoutTimer: number | null = null;
+
+function clearPromptTimeout() {
+  if (promptTimeoutTimer !== null) window.clearTimeout(promptTimeoutTimer);
+  promptTimeoutTimer = null;
+}
 
 function nextId(prefix: string) {
   itemCounter += 1;
@@ -62,6 +68,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   },
 
   applyStateSync: (sync) => {
+    clearPromptTimeout();
     const entries = sync.entries ?? [];
     const sameSession = sessionFile === sync.sessionFile;
     sessionFile = sync.sessionFile;
@@ -159,6 +166,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   },
 
   clearConversationTimers: () => {
+    clearPromptTimeout();
     if (conversationSyncTimer) window.clearTimeout(conversationSyncTimer);
     conversationSyncTimer = null;
   },
@@ -193,6 +201,16 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
         },
       ],
     }));
+    clearPromptTimeout();
+    promptTimeoutTimer = window.setTimeout(() => {
+      promptTimeoutTimer = null;
+      if (get().chatStatus !== "submitted") return;
+      set((state) => ({
+        chatStatus: "ready",
+        items: state.items.filter((item) => !(item.kind === "message" && item.optimistic)),
+        error: strings().errors.promptTimeout,
+      }));
+    }, 10000);
     try {
       await get().send("prompt", {
         message: command.message,
@@ -200,8 +218,9 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
         ...(command.workspaceFiles?.length && { workspace_files: command.workspaceFiles }),
       });
     } catch (error) {
+      clearPromptTimeout();
       set((state) => ({
-        chatStatus: state.chatStatus === "submitted" ? "error" : state.chatStatus,
+        chatStatus: state.chatStatus === "submitted" ? "ready" : state.chatStatus,
         items: state.items.filter((item) => !(item.kind === "message" && item.optimistic)),
         error: error instanceof Error ? error.message : strings().errors.promptFailed,
       }));
@@ -231,10 +250,12 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   },
 
   applyAgentStart: () => {
+    clearPromptTimeout();
     set({ chatStatus: "streaming" });
   },
 
   applyAgentEnd: () => {
+    clearPromptTimeout();
     const message = takeStreamingMessage(get().streamingMessage);
     const copyable = !streamingHasToolCall;
     streamingHasToolCall = false;

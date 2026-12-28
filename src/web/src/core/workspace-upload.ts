@@ -24,103 +24,8 @@ export type WorkspaceUpload = {
   error?: string;
 };
 
-/**
- * Extensions the backend accepts. The list is mirrored here so a dropped file
- * with a wrong type is refused in the composer immediately, instead of after a
- * request round trip (the server still validates: it is the authority).
- */
-const WORKSPACE_UPLOAD_EXTENSIONS = new Set([
-  // images
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".webp",
-  ".gif",
-  ".bmp",
-  ".svg",
-  ".avif",
-  ".ico",
-  // documents and data
-  ".pdf",
-  ".txt",
-  ".md",
-  ".markdown",
-  ".csv",
-  ".tsv",
-  ".json",
-  ".jsonl",
-  ".yaml",
-  ".yml",
-  ".toml",
-  ".ini",
-  ".cfg",
-  ".conf",
-  ".env",
-  ".log",
-  ".xml",
-  ".diff",
-  ".patch",
-  ".rtf",
-  // office documents
-  ".doc",
-  ".docx",
-  ".xls",
-  ".xlsx",
-  ".ppt",
-  ".pptx",
-  ".odt",
-  ".ods",
-  ".odp",
-  // archives
-  ".zip",
-  ".rar",
-  ".7z",
-  ".tar",
-  ".gz",
-  ".tgz",
-  ".bz2",
-  ".xz",
-  ".zst",
-  // web and code
-  ".html",
-  ".htm",
-  ".css",
-  ".scss",
-  ".sass",
-  ".less",
-  ".js",
-  ".mjs",
-  ".cjs",
-  ".jsx",
-  ".ts",
-  ".tsx",
-  ".vue",
-  ".svelte",
-  ".py",
-  ".go",
-  ".rs",
-  ".java",
-  ".kt",
-  ".kts",
-  ".c",
-  ".cc",
-  ".cpp",
-  ".h",
-  ".hpp",
-  ".cs",
-  ".rb",
-  ".php",
-  ".swift",
-  ".sh",
-  ".bash",
-  ".zsh",
-  ".ps1",
-  ".sql",
-  ".ipynb",
-]);
-
 /** Extensions the picker offers, as an `accept` list for the file dialog. */
-export const WORKSPACE_UPLOAD_ACCEPT = [...WORKSPACE_UPLOAD_EXTENSIONS].join(",");
+export const WORKSPACE_UPLOAD_ACCEPT = "";
 
 /** The extension of a file name, lower-cased, or "" when it has none. */
 export function workspaceUploadExtension(name: string): string {
@@ -128,8 +33,8 @@ export function workspaceUploadExtension(name: string): string {
   return dot > 0 ? name.slice(dot).toLowerCase() : "";
 }
 
-export function isWorkspaceUploadAllowed(name: string): boolean {
-  return WORKSPACE_UPLOAD_EXTENSIONS.has(workspaceUploadExtension(name));
+export function isWorkspaceUploadAllowed(_name: string): boolean {
+  return true;
 }
 
 const uploads = new Map<string, WorkspaceUpload>();
@@ -217,19 +122,6 @@ export function startWorkspaceUpload(
 ): void {
   if (tasks.has(id) || !attachment.url) return;
   const name = attachment.filename || "file";
-  // Refuse the wrong type before spending a request on it; the message names the
-  // extension so a mislabelled drop is easy to spot.
-  if (!isWorkspaceUploadAllowed(name)) {
-    const extension = workspaceUploadExtension(name);
-    setState(id, { status: "error", progress: 0, error: strings().errors.uploadUnsupported(extension) });
-    tasks.set(
-      id,
-      Promise.reject(new Error(strings().errors.uploadUnsupported(extension))).catch((error) => {
-        throw error;
-      }),
-    );
-    return;
-  }
   setState(id, { status: "uploading", progress: 0 });
   const task = (async () => {
     const blob = await (await fetch(attachment.url as string)).blob();

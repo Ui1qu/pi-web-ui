@@ -73,7 +73,6 @@ export type SessionSlice = {
   applyToolExecutionStart: (event: RpcEvent) => void;
   applyToolExecutionUpdate: (event: RpcEvent) => void;
   applyToolExecutionEnd: (event: RpcEvent) => void;
-  markPromptReady: () => void;
 };
 
 export type SettingsSlice = {
